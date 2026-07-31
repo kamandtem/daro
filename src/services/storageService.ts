@@ -17,7 +17,10 @@ export function loadAppState(): AppState {
         isElderlyMode: parsed.isElderlyMode || false,
         isDarkMode: parsed.isDarkMode || false,
         hasSeenOnboarding: parsed.hasSeenOnboarding ?? false,
-        hasSeenSplash: parsed.hasSeenSplash ?? false
+        hasSeenSplash: parsed.hasSeenSplash ?? false,
+        userName: parsed.userName || 'کاربر داروتو',
+        userAvatarUrl: parsed.userAvatarUrl || undefined,
+        fontSize: parsed.fontSize || 'medium'
       };
     }
   } catch (e) {
@@ -33,7 +36,10 @@ export function loadAppState(): AppState {
     isElderlyMode: false,
     isDarkMode: false,
     hasSeenOnboarding: false,
-    hasSeenSplash: false
+    hasSeenSplash: false,
+    userName: 'کاربر داروتو',
+    userAvatarUrl: undefined,
+    fontSize: 'medium'
   };
 }
 

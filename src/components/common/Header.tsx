@@ -1,42 +1,98 @@
-import React from 'react';
-import { triggerSimulatedReminder, requestNotificationPermission } from '../../services/storageService';
-import { Bell, Menu, Activity, Heart } from 'lucide-react';
-import { speakPersian } from '../../utils/persian';
+import React, { useEffect, useRef, useState } from 'react';
+import { requestNotificationPermission, triggerSimulatedReminder } from '../../services/storageService';
+import { Bell, Menu, Activity, Clock, Sparkles, X } from 'lucide-react';
+import { speakPersian, toEnglishNumbers, toPersianNumbers } from '../../utils/persian';
+import { Medication, DoseLog } from '../../types';
 
 interface HeaderProps {
   onOpenMenu: () => void;
+  medications: Medication[];
+  logs: DoseLog[];
   isElderlyMode?: boolean;
 }
 
+// Converts a "HH:MM" (Persian or English digits) schedule time into minutes-of-day
+const timeToMinutes = (time: string): number => {
+  const en = toEnglishNumbers(time);
+  const [h, m] = en.split(':').map(Number);
+  if (Number.isNaN(h)) return Number.MAX_SAFE_INTEGER;
+  return h * 60 + (Number.isNaN(m) ? 0 : m);
+};
+
 export const Header: React.FC<HeaderProps> = ({
   onOpenMenu,
+  medications,
+  logs,
   isElderlyMode = false
 }) => {
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        setIsPanelOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Today's adherence progress, kept in sync with the reports panel logic
+  const todayStr = new Date().toISOString().split('T')[0];
+  const todayLogs = logs.filter(l => l.date === todayStr);
+  const activeMeds = medications.filter(m => m.isActive);
+  const pendingMeds = activeMeds.filter(m => {
+    const log = todayLogs.find(l => l.medId === m.id);
+    return !log || log.status === 'pending' || log.status === 'snoozed';
+  });
+  const totalTodayCount = activeMeds.length;
+  const completedTodayCount = totalTodayCount - pendingMeds.length;
+  const progressPercent = totalTodayCount > 0 ? Math.round((completedTodayCount / totalTodayCount) * 100) : 0;
+
+  // Find the next upcoming dose among today's pending medications
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  let nextMed: Medication | null = null;
+  let nextMedTime: string | null = null;
+  let bestDiff = Infinity;
+
+  pendingMeds.forEach(med => {
+    (med.times.length > 0 ? med.times : ['۰۸:۰۰']).forEach(t => {
+      const mins = timeToMinutes(t);
+      const diff = mins >= nowMinutes ? mins - nowMinutes : mins + 24 * 60 - nowMinutes;
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        nextMed = med;
+        nextMedTime = t;
+      }
+    });
+  });
+
+  const badgeCount = pendingMeds.length;
+
   const handleTestReminder = async () => {
     const granted = await requestNotificationPermission();
-    triggerSimulatedReminder('یادآور داروتو (تست)', 'زمان مصرف دارو رسیده است! ۱ عدد قرص آتورواستاتین ۲۰ میلی‌گرم.');
+    triggerSimulatedReminder('یادآور داروتو (تست)', 'زمان مصرف دارو رسیده است!');
     if (!granted) {
       alert('یادآور داروتو: زمان مصرف دارو رسیده است!');
-    } else {
-      speakPersian('یادآور داروتو: زمان مصرف قرص آتورواستاتین رسیده است.');
+    } else if (isElderlyMode) {
+      speakPersian('یادآور داروتو: زمان مصرف دارو رسیده است.');
     }
   };
 
   return (
     <header className="sticky top-2 z-40 px-3 sm:px-6 transition-all duration-200">
       {/* Floating Pill Container */}
-      <div className="max-w-3xl mx-auto bg-white/90 dark:bg-slate-900/90 backdrop-blur-2xl border border-white/60 dark:border-slate-800 rounded-[32px] p-2.5 sm:px-5 shadow-xl flex items-center justify-between gap-3">
-        
-        {/* Left Side: Notification Bell with Badge '3' */}
+      <div className="max-w-3xl mx-auto bg-white/90 dark:bg-slate-900/90 backdrop-blur-2xl border border-white/60 dark:border-slate-800 rounded-[32px] p-2.5 sm:px-5 shadow-xl flex items-center justify-between gap-3 relative">
+
+        {/* Right Side (main-start in RTL): Menu Hamburger Button (≡) - Teal theme */}
         <button
-          onClick={handleTestReminder}
-          className="relative p-2.5 bg-slate-100/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 rounded-[20px] hover:scale-105 active:scale-95 transition-all shadow-xs"
-          title="اعلان‌ها و یادآوری‌ها"
+          onClick={onOpenMenu}
+          className="p-2.5 bg-teal-50/90 dark:bg-slate-800/90 border border-teal-200/80 dark:border-slate-700/80 text-teal-700 dark:text-teal-300 rounded-[22px] hover:scale-105 active:scale-95 transition-all shadow-xs"
+          title="منوی اصلی"
         >
-          <Bell className="w-6 h-6" />
-          <span className="absolute -top-1 -right-1 bg-rose-500 text-white font-black text-[11px] w-5 h-5 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-sm animate-pulse">
-            ۳
-          </span>
+          <Menu className="w-6 h-6 stroke-[2.5]" />
         </button>
 
         {/* Center: Title "داروتو" + Squircle Avatar/Icon Box - Matching Image 4 */}
@@ -52,14 +108,95 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Right Side: Menu Hamburger Button (≡) - Teal theme */}
-        <button
-          onClick={onOpenMenu}
-          className="p-2.5 bg-teal-50/90 dark:bg-slate-800/90 border border-teal-200/80 dark:border-slate-700/80 text-teal-700 dark:text-teal-300 rounded-[22px] hover:scale-105 active:scale-95 transition-all shadow-xs"
-          title="منوی اصلی"
-        >
-          <Menu className="w-6 h-6 stroke-[2.5]" />
-        </button>
+        {/* Left Side (main-end in RTL): Notification Bell with Badge, opens the reminders panel */}
+        <div ref={panelRef} className="relative">
+          <button
+            onClick={() => setIsPanelOpen(o => !o)}
+            className="relative p-2.5 bg-slate-100/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 rounded-[20px] hover:scale-105 active:scale-95 transition-all shadow-xs"
+            title="اعلان‌ها و یادآوری‌ها"
+          >
+            <Bell className="w-6 h-6" />
+            {badgeCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-rose-500 text-white font-black text-[11px] w-5 h-5 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-sm animate-pulse">
+                {toPersianNumbers(badgeCount)}
+              </span>
+            )}
+          </button>
+
+          {/* Notifications dropdown panel - styled to match the app's teal/emerald palette */}
+          {isPanelOpen && (
+            <div className="absolute left-0 top-[calc(100%+10px)] w-[85vw] max-w-[340px] sm:w-96 sm:max-w-none bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-white/60 dark:border-slate-800 rounded-[28px] shadow-2xl p-5 z-50 animate-in fade-in zoom-in-95 duration-150 origin-top-left">
+              {/* Panel header */}
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-black text-slate-800 dark:text-white text-base sm:text-lg">
+                  یادآوری‌های امروز
+                </h3>
+                <button
+                  onClick={() => setIsPanelOpen(false)}
+                  className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Progress bar - today's adherence status, matching the reports panel */}
+              <div className="mb-4">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300">
+                    پیشرفت امروز
+                  </span>
+                  <span className="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400">
+                    {toPersianNumbers(progressPercent)}٪
+                  </span>
+                </div>
+                <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-teal-500 to-emerald-500 rounded-full transition-all duration-500"
+                    style={{ width: `${progressPercent}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500 font-medium mt-1.5">
+                  {toPersianNumbers(completedTodayCount)} از {toPersianNumbers(totalTodayCount)} نوبت مصرف شده
+                </p>
+              </div>
+
+              {/* Next dose row */}
+              <div className="border-t border-slate-100 dark:border-slate-800 pt-3.5">
+                {nextMed && nextMedTime ? (
+                  <div className="flex items-center gap-3 bg-teal-50/70 dark:bg-teal-950/40 rounded-2xl p-3">
+                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-white shrink-0 shadow-sm">
+                      <Clock className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[11px] font-bold text-teal-700 dark:text-teal-300 block">
+                        نوبت بعدی
+                      </span>
+                      <p className="font-black text-slate-800 dark:text-white text-sm truncate">
+                        {nextMed.name} - ساعت {toPersianNumbers(nextMedTime)}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl p-3">
+                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-white shrink-0 shadow-sm">
+                      <Sparkles className="w-5 h-5" />
+                    </div>
+                    <p className="font-bold text-slate-700 dark:text-slate-200 text-sm">
+                      همه داروهای امروز مصرف شده است
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <button
+                onClick={handleTestReminder}
+                className="w-full mt-4 text-[11px] font-bold text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 transition-colors"
+              >
+                پخش یادآور آزمایشی
+              </button>
+            </div>
+          )}
+        </div>
 
       </div>
     </header>

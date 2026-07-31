@@ -75,6 +75,8 @@ export type NavigationTab =
   | 'add' 
   | 'reports';
 
+export type FontSize = 'small' | 'medium' | 'large';
+
 export interface AppState {
   currentTab: NavigationTab;
   familyMembers: FamilyMember[];
@@ -85,4 +87,7 @@ export interface AppState {
   isDarkMode: boolean;
   hasSeenOnboarding: boolean;
   hasSeenSplash: boolean;
+  userName: string;
+  userAvatarUrl?: string;
+  fontSize: FontSize;
 }

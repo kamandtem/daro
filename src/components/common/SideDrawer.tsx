@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { 
   Home, 
   Pill, 
@@ -6,13 +6,11 @@ import {
   Volume2, 
   Moon, 
   Sun, 
-  X, 
-  Coffee, 
   Send, 
   Instagram, 
   Camera,
   Share2,
-  Bookmark,
+  Settings as SettingsIcon,
   UserCheck
 } from 'lucide-react';
 import { NavigationTab } from '../../types';
@@ -27,9 +25,14 @@ interface SideDrawerProps {
   onToggleDarkMode: () => void;
   isElderlyMode: boolean;
   onToggleElderlyMode: () => void;
+  onOpenSettings: () => void;
   userName?: string;
+  userAvatarUrl?: string;
   activeMedsCount?: number;
   adherenceRate?: number;
+  takenTodayCount?: number;
+  remainingTodayCount?: number;
+  totalTodayCount?: number;
 }
 
 export const SideDrawer: React.FC<SideDrawerProps> = ({
@@ -41,11 +44,54 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
   onToggleDarkMode,
   isElderlyMode,
   onToggleElderlyMode,
+  onOpenSettings,
   userName = 'کاربر داروتو',
+  userAvatarUrl,
   activeMedsCount = 6,
-  adherenceRate = 98
+  adherenceRate = 98,
+  takenTodayCount = 0,
+  remainingTodayCount = 0,
+  totalTodayCount = 0
 }) => {
+  const [dragX, setDragX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const startXRef = useRef(0);
+
   if (!isOpen) return null;
+
+  const handleShare = () => {
+    const shareText = `📋 گزارش داروتو - وضعیت امروز\n✅ داروهای مصرف‌شده: ${toPersianNumbers(takenTodayCount)} از ${toPersianNumbers(totalTodayCount)}\n⏳ داروهای باقی‌مانده: ${toPersianNumbers(remainingTodayCount)}\n📈 پایبندی کلی: ${toPersianNumbers(adherenceRate)}٪`;
+
+    if (navigator.share) {
+      navigator.share({ title: 'داروتو - گزارش امروز', text: shareText });
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(shareText);
+      alert('گزارش امروز در کلیپ‌بورد کپی شد!');
+    } else {
+      alert(shareText);
+    }
+  };
+
+  // Swipe-to-close: dragging the drawer to the right (toward the screen edge) closes it
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setIsDragging(true);
+    startXRef.current = e.touches[0].clientX;
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isDragging) return;
+    const delta = e.touches[0].clientX - startXRef.current;
+    setDragX(Math.max(0, delta));
+  };
+
+  const handleTouchEnd = () => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    if (dragX > 90) {
+      onClose();
+    }
+    setDragX(0);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end animate-in fade-in duration-200">
@@ -55,55 +101,54 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
         onClick={onClose}
       />
 
-      {/* Drawer Content - RTL Right Slide */}
-      <div className="relative w-full max-w-xs sm:max-w-sm bg-[#F0FDF4]/90 dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between overflow-y-auto z-10 p-5 rounded-l-[36px] border-l border-white/40 dark:border-slate-800 animate-in slide-in-from-right duration-300">
+      {/* Drawer Content - RTL Right Slide, swipe-right to dismiss */}
+      <div 
+        className="relative w-full max-w-xs sm:max-w-sm bg-[#F0FDF4]/90 dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between overflow-y-auto z-10 p-5 rounded-l-[36px] border-l border-white/40 dark:border-slate-800 animate-in slide-in-from-right duration-300"
+        style={{
+          transform: `translateX(${dragX}px)`,
+          opacity: Math.max(0.3, 1 - dragX / 300),
+          transition: isDragging ? 'none' : 'transform 0.2s ease-out'
+        }}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
         
-        <div className="space-y-6">
-          {/* Top Profile Card Header - Inspired directly by Image 65 (Chloe Harrison card) */}
+        <div className="space-y-5">
+          {/* Top Profile Card Header */}
           <div className="bg-gradient-to-b from-white/90 via-emerald-50/50 to-teal-50/40 dark:from-slate-800/90 dark:via-slate-800/60 dark:to-teal-950/30 rounded-[32px] p-5 border border-teal-100/80 dark:border-slate-700/60 shadow-lg relative overflow-hidden backdrop-blur-xl">
             
             {/* Top Toolbar Actions */}
             <div className="flex items-center justify-between mb-3">
-              {/* Share Icon (Top Right like Image 65) */}
+              {/* Share Icon - sends today's taken/remaining medication stats */}
               <button
-                onClick={() => {
-                  if (navigator.share) {
-                    navigator.share({ title: 'داروتو', text: 'برنامه هوشمند مدیریت دارو داروتو' });
-                  } else {
-                    alert('لینک برنامه‌ریزی داروتو کپی شد!');
-                  }
-                }}
+                onClick={handleShare}
                 className="p-2.5 bg-white/80 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300 rounded-2xl hover:scale-105 transition-all shadow-xs border border-slate-100 dark:border-slate-600"
-                title="اشتراک‌گذاری"
+                title="اشتراک‌گذاری وضعیت امروز"
               >
                 <Share2 className="w-4 h-4" />
               </button>
 
-              {/* Theme & Close Buttons */}
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={onToggleDarkMode}
-                  className="p-2.5 bg-teal-100/60 dark:bg-slate-700/80 text-teal-700 dark:text-teal-300 rounded-2xl hover:scale-105 transition-all shadow-xs"
-                  title={isDarkMode ? 'حالت روز' : 'حالت شب'}
-                >
-                  {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-teal-700" />}
-                </button>
-                <button
-                  onClick={onClose}
-                  className="p-2.5 bg-white/80 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300 rounded-2xl hover:scale-105 transition-all shadow-xs border border-slate-100 dark:border-slate-600"
-                  title="بستن منو"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              {/* Theme Toggle (replaces the removed close button) */}
+              <button
+                onClick={onToggleDarkMode}
+                className="p-2.5 bg-teal-100/60 dark:bg-slate-700/80 text-teal-700 dark:text-teal-300 rounded-2xl hover:scale-105 transition-all shadow-xs"
+                title={isDarkMode ? 'حالت روز' : 'حالت شب'}
+              >
+                {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-teal-700" />}
+              </button>
             </div>
 
-            {/* Profile Avatar (Centered like Image 65) */}
+            {/* Profile Avatar (Centered) */}
             <div className="flex flex-col items-center text-center mt-1">
               <div className="relative mb-3">
                 <div className="w-20 h-20 rounded-full p-1 bg-gradient-to-tr from-teal-400 via-emerald-400 to-cyan-300 shadow-lg flex items-center justify-center">
-                  <div className="w-full h-full rounded-full bg-teal-600 flex items-center justify-center text-white text-3xl font-bold border-2 border-white dark:border-slate-800 shadow-inner">
-                    💊
+                  <div className="w-full h-full rounded-full bg-teal-600 flex items-center justify-center text-white text-3xl font-bold border-2 border-white dark:border-slate-800 shadow-inner overflow-hidden">
+                    {userAvatarUrl ? (
+                      <img src={userAvatarUrl} alt={userName} className="w-full h-full object-cover" />
+                    ) : (
+                      '💊'
+                    )}
                   </div>
                 </div>
                 <div className="absolute bottom-0 right-0 w-6 h-6 bg-teal-500 rounded-full border-2 border-white dark:border-slate-800 flex items-center justify-center text-white shadow-md">
@@ -119,7 +164,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                 مدیریت و یادآوری سلامت
               </p>
 
-              {/* Skill Tags (Like Image 65) */}
+              {/* Skill Tags */}
               <div className="flex items-center gap-2 mt-3">
                 <span className="px-3 py-1 rounded-full bg-teal-100/70 dark:bg-teal-950/70 text-teal-800 dark:text-teal-300 text-xs font-bold border border-teal-200/50 dark:border-teal-800/50">
                   داروهای فعال: {toPersianNumbers(activeMedsCount)}
@@ -129,7 +174,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                 </span>
               </div>
 
-              {/* Metrics Row (3 Columns with vertical dividers like Image 65) */}
+              {/* Metrics Row */}
               <div className="w-full grid grid-cols-3 gap-1 my-4 pt-3 border-t border-teal-100/60 dark:border-slate-700/60 text-center">
                 <div>
                   <span className="text-sm font-black text-slate-800 dark:text-white block">۵.۰ ★</span>
@@ -147,28 +192,34 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                 </div>
               </div>
 
-              {/* Bottom Action Button (Get in Touch style pill button like Image 65) */}
+              {/* Bottom Action Row: Health Profile (opens Reports) + Settings */}
               <div className="w-full flex items-center gap-2">
                 <button
-                  onClick={() => alert('تنظیمات پروفایل فعال است')}
+                  onClick={() => {
+                    onSelectTab('reports');
+                    onClose();
+                  }}
                   className="flex-1 py-2.5 px-4 bg-teal-500/15 dark:bg-teal-950/60 hover:bg-teal-500/25 text-teal-700 dark:text-teal-300 rounded-2xl font-bold text-xs transition-all border border-teal-200/60 dark:border-teal-800/60 flex items-center justify-center gap-1.5"
                 >
                   <UserCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                   <span>پروفایل سلامت</span>
                 </button>
                 <button
-                  onClick={() => alert('لیست علاقه‌مندی‌ها')}
+                  onClick={() => {
+                    onOpenSettings();
+                    onClose();
+                  }}
                   className="p-2.5 bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-2xl hover:scale-105 transition-all shadow-xs border border-slate-200/60 dark:border-slate-600"
-                  title="نشان‌شده‌ها"
+                  title="تنظیمات"
                 >
-                  <Bookmark className="w-4 h-4 text-slate-500 dark:text-slate-300" />
+                  <SettingsIcon className="w-4 h-4 text-slate-500 dark:text-slate-300" />
                 </button>
               </div>
 
             </div>
           </div>
 
-          {/* Section 1: Main Sections (بخش‌های اصلی) */}
+          {/* Section 1: Main Sections */}
           <div className="space-y-2">
             <span className="text-xs font-bold text-slate-400 px-3 block text-right">
               بخش‌های اصلی
@@ -213,7 +264,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
             </button>
           </div>
 
-          {/* Section 2: Analytics & Special Modes (برنامه‌ریزی و ارزیابی) */}
+          {/* Section 2: Analytics & Special Modes */}
           <div className="space-y-2">
             <span className="text-xs font-bold text-slate-400 px-3 block text-right">
               برنامه‌ریزی و ارزیابی
@@ -260,63 +311,29 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
               </span>
             </button>
           </div>
-
-          {/* Section 3: App Settings (تنظیمات برنامه) */}
-          <div className="space-y-2">
-            <span className="text-xs font-bold text-slate-400 px-3 block text-right">
-              تنظیمات برنامه
-            </span>
-
-            <button
-              onClick={() => {
-                onToggleDarkMode();
-              }}
-              className="w-full flex items-center justify-between px-4 py-3.5 rounded-[22px] bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-all font-bold"
-            >
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                  {isDarkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-teal-600" />}
-                </div>
-                <span>تم برنامه ({isDarkMode ? 'حالت شب' : 'حالت روز'})</span>
-              </div>
-              <span className="text-xs px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 font-bold">
-                تغییر
-              </span>
-            </button>
-          </div>
         </div>
 
-        {/* Drawer Bottom Footer - Social & Donate */}
-        <div className="pt-6 border-t border-slate-200/60 dark:border-slate-800 space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <button
-              onClick={() => alert('ممنون از حمایت شما از داروتو! ☕❤️')}
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 bg-teal-100/70 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 rounded-2xl font-bold text-xs hover:bg-teal-200 transition-all border border-teal-200/60 dark:border-teal-800/40"
+        {/* Drawer Bottom Footer - Social Links */}
+        <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800 space-y-2.5">
+          <div className="flex items-center justify-center gap-2">
+            <a
+              href="https://t.me"
+              target="_blank"
+              rel="noreferrer"
+              className="p-2.5 bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 rounded-2xl hover:scale-105 transition-all"
+              title="تلگرام داروتو"
             >
-              <Coffee className="w-4 h-4 text-teal-600" />
-              <span>دونیت</span>
-            </button>
-
-            <div className="flex items-center gap-2">
-              <a
-                href="https://t.me"
-                target="_blank"
-                rel="noreferrer"
-                className="p-2.5 bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 rounded-2xl hover:scale-105 transition-all"
-                title="تلگرام داروتو"
-              >
-                <Send className="w-4 h-4" />
-              </a>
-              <a
-                href="https://instagram.com"
-                target="_blank"
-                rel="noreferrer"
-                className="p-2.5 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-2xl hover:scale-105 transition-all"
-                title="اینستاگرام داروتو"
-              >
-                <Instagram className="w-4 h-4" />
-              </a>
-            </div>
+              <Send className="w-4 h-4" />
+            </a>
+            <a
+              href="https://instagram.com"
+              target="_blank"
+              rel="noreferrer"
+              className="p-2.5 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-2xl hover:scale-105 transition-all"
+              title="اینستاگرام داروتو"
+            >
+              <Instagram className="w-4 h-4" />
+            </a>
           </div>
 
           <p className="text-[11px] text-center text-slate-400 font-medium">

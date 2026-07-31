@@ -11,8 +11,8 @@ interface NavigationProps {
 export const Navigation: React.FC<NavigationProps> = ({ currentTab, onSelectTab, isElderlyMode = false }) => {
   const navItems = [
     { id: 'today' as const, icon: Home, label: 'خانه' },
-    { id: 'medications' as const, icon: Pill, label: 'داروها' },
-    { id: 'reports' as const, icon: BarChart3, label: 'آمار' }
+    { id: 'medications' as const, icon: Pill, label: 'دارو' },
+    { id: 'reports' as const, icon: BarChart3, label: 'گزارش' }
   ];
 
   return (
@@ -42,17 +42,15 @@ export const Navigation: React.FC<NavigationProps> = ({ currentTab, onSelectTab,
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
-                className={`p-3 rounded-full transition-all flex items-center justify-center relative ${
+                className={`px-3 py-2 rounded-full flex flex-col items-center justify-center gap-0.5 relative ${
                   isActive
-                    ? 'text-teal-600 dark:text-teal-400 bg-teal-50/80 dark:bg-teal-950/50 scale-110 shadow-xs'
+                    ? 'text-teal-600 dark:text-teal-400 bg-teal-50/80 dark:bg-teal-950/50 shadow-xs'
                     : 'text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                 }`}
                 title={item.label}
               >
                 <Icon className={`${isElderlyMode ? 'w-7 h-7' : 'w-6 h-6'} stroke-[2.2]`} />
-                {isActive && (
-                  <span className="absolute -bottom-1 w-1.5 h-1.5 bg-teal-500 rounded-full animate-ping" />
-                )}
+                <span className={`font-bold leading-none ${isElderlyMode ? 'text-[11px]' : 'text-[10px]'}`}>{item.label}</span>
               </button>
             );
           })}

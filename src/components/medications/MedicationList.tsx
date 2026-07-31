@@ -1,21 +1,26 @@
 import React, { useState } from 'react';
 import { Medication, MedicationForm } from '../../types';
 import { toPersianNumbers, speakPersian } from '../../utils/persian';
-import { Pill, AlertTriangle, Plus, Trash2, CheckCircle, Volume2, Search, Filter } from 'lucide-react';
+import { Pill, AlertTriangle, Plus, Trash2, Pencil, CheckCircle, Volume2, Search, Filter, Clock } from 'lucide-react';
 
 interface MedicationListProps {
   medications: Medication[];
   onToggleActive: (id: string) => void;
   onDeleteMedication: (id: string) => void;
+  onEditMedication: (med: Medication) => void;
   onRefillStock: (id: string, amount: number) => void;
   onOpenAddWizard: () => void;
   isElderlyMode: boolean;
 }
 
+const formEmoji = (form: Medication['form']) =>
+  form === 'قرص' ? '💊' : form === 'شربت' ? '💧' : form === 'آمپول' ? '💉' : '🧴';
+
 export const MedicationList: React.FC<MedicationListProps> = ({
   medications,
   onToggleActive,
   onDeleteMedication,
+  onEditMedication,
   onRefillStock,
   onOpenAddWizard,
   isElderlyMode
@@ -33,10 +38,10 @@ export const MedicationList: React.FC<MedicationListProps> = ({
 
   return (
     <div className="w-full max-w-2xl mx-auto py-4 px-3 sm:px-4 pb-24">
-      {/* Top Banner & Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+      {/* Top Banner & Title - centered */}
+      <div className="flex flex-col items-center text-center gap-4 mb-6">
         <div>
-          <h2 className={`font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 ${isElderlyMode ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'}`}>
+          <h2 className={`font-black text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 ${isElderlyMode ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'}`}>
             <Pill className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
             <span>داروهای من و مدیریت موجودی</span>
           </h2>
@@ -118,33 +123,36 @@ export const MedicationList: React.FC<MedicationListProps> = ({
             return (
               <div
                 key={med.id}
-                className={`group bg-white/40 dark:bg-slate-900/50 backdrop-blur-xl rounded-[32px] p-5 border transition-all shadow-xl hover:shadow-2xl hover:bg-white/60 dark:hover:bg-slate-900/70 ${
+                className={`group bg-white/50 dark:bg-slate-800/50 backdrop-blur-xl rounded-[40px] p-5 sm:p-6 border transition-all shadow-xl hover:shadow-2xl hover:bg-white/70 dark:hover:bg-slate-800/70 ${
                   !med.isActive
                     ? 'opacity-60 border-white/30 dark:border-slate-800 bg-slate-100/40 dark:bg-slate-900/40'
                     : isLowStock
                     ? 'border-amber-400 dark:border-amber-700 ring-1 ring-amber-300/50'
-                    : 'border-white/50 dark:border-slate-700/50 hover:border-teal-400'
+                    : 'border-white/50 dark:border-slate-700/40 hover:border-teal-400'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3.5">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shadow-sm shrink-0 ${
-                      med.form === 'قرص' ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-600' :
-                      med.form === 'شربت' ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600' :
-                      med.form === 'آمپول' ? 'bg-rose-100 dark:bg-rose-900/40 text-rose-600' : 'bg-purple-100 dark:bg-purple-900/40 text-purple-600'
-                    }`}>
-                      {med.form === 'قرص' ? '💊' : med.form === 'شربت' ? '💧' : med.form === 'آمپول' ? '💉' : '🧴'}
-                    </div>
+                  <div className="flex items-start gap-3.5 min-w-0">
+                    {/* Gradient squircle icon - matching the home panel card style */}
+                    {med.photoUrl ? (
+                      <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-white/80 dark:border-teal-700 shadow-md shrink-0 bg-slate-100 dark:bg-slate-800">
+                        <img src={med.photoUrl} alt={med.name} className="w-full h-full object-cover" />
+                      </div>
+                    ) : (
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-2xl shadow-md text-white shrink-0">
+                        {formEmoji(med.form)}
+                      </div>
+                    )}
 
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <h3 className={`font-black text-slate-800 dark:text-white ${isElderlyMode ? 'text-xl' : 'text-base'}`}>
+                        <h3 className={`font-black text-slate-900 dark:text-white truncate ${isElderlyMode ? 'text-2xl' : 'text-lg sm:text-xl'}`}>
                           {med.name}
                         </h3>
                         {isElderlyMode && (
                           <button
                             onClick={() => speakPersian(`داروی ${med.name}. مقدار مصرف: ${med.dose}. باقی‌مانده: ${med.remainingCount} عدد.`)}
-                            className="p-1 bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 rounded-lg hover:scale-110"
+                            className="p-1 bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 rounded-lg hover:scale-110 shrink-0"
                             title="تلفظ صوتی"
                           >
                             <Volume2 className="w-4 h-4" />
@@ -152,20 +160,23 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                        <span className="bg-slate-100 dark:bg-slate-700/60 px-2.5 py-0.5 rounded-lg font-bold text-slate-700 dark:text-slate-300">
+                      {/* Schedule & Dose pill rows, matching the home panel card rows */}
+                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                        <span className="flex items-center gap-1 bg-white/70 dark:bg-slate-900/50 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 border border-white/70 dark:border-slate-700/50">
+                          <Pill className="w-3.5 h-3.5 text-emerald-500" />
                           {med.dose}
                         </span>
-                        <span>•</span>
-                        <span>تکرار: {med.frequency}</span>
-                        <span>•</span>
-                        <span className="font-bold text-blue-600 dark:text-blue-400">
-                          ساعت‌ها: {med.times.map(t => toPersianNumbers(t)).join('، ')}
+                        <span className="flex items-center gap-1 bg-white/70 dark:bg-slate-900/50 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 border border-white/70 dark:border-slate-700/50">
+                          <Clock className="w-3.5 h-3.5 text-blue-500" />
+                          {med.times.map(t => toPersianNumbers(t)).join('، ')}
+                        </span>
+                        <span className="bg-white/70 dark:bg-slate-900/50 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 border border-white/70 dark:border-slate-700/50">
+                          {med.frequency}
                         </span>
                       </div>
 
                       {med.notes && (
-                        <p className="text-xs text-slate-400 mt-2 italic bg-slate-50 dark:bg-slate-900/50 p-2 rounded-xl border border-slate-100 dark:border-slate-800">
+                        <p className="text-xs text-slate-400 mt-2 italic bg-slate-50/70 dark:bg-slate-900/50 p-2 rounded-xl border border-slate-100 dark:border-slate-800">
                           📌 علت مصرف: {med.notes}
                         </p>
                       )}
@@ -173,7 +184,7 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                   </div>
 
                   {/* Active / Inactive Switch */}
-                  <div className="flex flex-col items-end gap-2">
+                  <div className="flex flex-col items-end gap-2 shrink-0">
                     <button
                       onClick={() => onToggleActive(med.id)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
@@ -190,7 +201,7 @@ export const MedicationList: React.FC<MedicationListProps> = ({
 
                 {/* Inventory Status Bar & Refill button */}
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
                       موجودی باقیمانده:
                     </span>
@@ -217,6 +228,14 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                       title="افزودن ۱۰ عدد به موجودی دارو"
                     >
                       +۱۰ شارژ مجدد
+                    </button>
+
+                    <button
+                      onClick={() => onEditMedication(med)}
+                      className="p-1.5 text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40 rounded-xl transition-colors"
+                      title="ویرایش دارو"
+                    >
+                      <Pencil className="w-4 h-4" />
                     </button>
 
                     <button
