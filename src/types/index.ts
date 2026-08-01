@@ -72,8 +72,7 @@ export interface AndroidProjectFile {
 export type NavigationTab = 
   | 'today' 
   | 'medications' 
-  | 'add' 
-  | 'reports';
+  | 'add';
 
 export type FontSize = 'small' | 'medium' | 'large';
 
@@ -83,7 +82,6 @@ export interface AppState {
   selectedProfileId: string; // 'me' or member id
   medications: Medication[];
   doseLogs: DoseLog[];
-  isElderlyMode: boolean;
   isDarkMode: boolean;
   hasSeenOnboarding: boolean;
   hasSeenSplash: boolean;

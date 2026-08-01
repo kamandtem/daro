@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Medication, MedicationForm, FrequencyType } from '../../types';
-import { toPersianNumbers, toEnglishNumbers, speakPersian } from '../../utils/persian';
-import { Pill, Clock, Package, Plus, X, CheckCircle2, Camera, ChevronDown, Check, Pencil } from 'lucide-react';
-import { CylinderTimePicker } from '../common/CylinderTimePicker';
+import { toPersianNumbers, toEnglishNumbers } from '../../utils/persian';
+import { Pill, Droplet, Syringe, Pipette, Package, Plus, X, CheckCircle2, Camera, ChevronDown, Check, Pencil } from 'lucide-react';
+import { CylinderTimePicker, computeIntervalTimes, computeWeekdaySchedule } from '../common/CylinderTimePicker';
 import { WheelPicker, WheelPickerItem } from '../common/WheelPicker';
 
 interface AddMedicationWizardProps {
@@ -15,7 +15,6 @@ interface AddMedicationWizardProps {
   initialDose?: string;
   initialTimes?: string[];
   initialInstructions?: string;
-  isElderlyMode: boolean;
 }
 
 type DoseType = 'count' | 'ml';
@@ -52,17 +51,20 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
   initialName = '',
   initialForm = 'قرص',
   initialTimes = ['۰۸:۰۰'],
-  initialInstructions = '',
-  isElderlyMode
+  initialInstructions = ''
 }) => {
   const isEditing = !!editMedication;
   const parsedDose = editMedication ? parseDoseForEdit(editMedication.dose) : null;
 
   const [name, setName] = useState(editMedication?.name ?? initialName);
   const [form, setForm] = useState<MedicationForm>(editMedication?.form ?? initialForm);
-  const [frequency, setFrequency] = useState<FrequencyType>(editMedication?.frequency ?? 'هر روز');
+  const [frequency, setFrequency] = useState<FrequencyType>(editMedication?.frequency ?? 'هر چند ساعت');
   const [isFrequencyOpen, setIsFrequencyOpen] = useState(false);
   const frequencyRef = useRef<HTMLDivElement>(null);
+
+  // Repeat pattern fine-tuning (used by the "هر چند ساعت" / "روزهای هفته" schedule modes)
+  const [intervalHours, setIntervalHours] = useState<number>(editMedication?.customIntervalHours ?? 8);
+  const [intervalDays, setIntervalDays] = useState<number>(1);
 
   // Dose
   const [doseType, setDoseType] = useState<DoseType>(parsedDose?.doseType ?? 'count');
@@ -104,16 +106,16 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const forms: { id: MedicationForm; label: string; emoji: string }[] = [
-    { id: 'قرص', label: 'قرص', emoji: '💊' },
-    { id: 'شربت', label: 'شربت', emoji: '💧' },
-    { id: 'آمپول', label: 'آمپول', emoji: '💉' },
-    { id: 'قطره', label: 'قطره', emoji: '🧴' }
+  const forms: { id: MedicationForm; label: string; icon: React.ElementType }[] = [
+    { id: 'قرص', label: 'قرص', icon: Pill },
+    { id: 'شربت', label: 'شربت', icon: Droplet },
+    { id: 'آمپول', label: 'آمپول', icon: Syringe },
+    { id: 'قطره', label: 'قطره', icon: Pipette }
   ];
 
   const frequencyOptions: { id: FrequencyType; label: string }[] = [
-    { id: 'هر روز', label: 'هر روز' },
     { id: 'هر چند ساعت', label: 'هر چند ساعت' },
+    { id: 'هر روز', label: 'هر روز' },
     { id: 'روزهای هفته', label: 'روزهای خاص هفته' }
   ];
 
@@ -124,24 +126,17 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
 
   const mlItems: WheelPickerItem[] = [5, 10, 15, 20].map(v => ({
     value: v,
-    label: `${toPersianNumbers(v)} میلی‌لیتر(cc)`,
+    label: toPersianNumbers(v),
+    unit: 'میلی‌لیتر(cc)',
     sublabel: spoonLabel(v)
   }));
 
-  const toggleTime = (timeStr: string) => {
-    if (selectedTimes.includes(timeStr)) {
-      if (selectedTimes.length > 1) {
-        setSelectedTimes(selectedTimes.filter(t => t !== timeStr));
-      }
-    } else {
-      setSelectedTimes([...selectedTimes, timeStr]);
-    }
+  const addSelectedTime = (timeStr: string) => {
+    setSelectedTimes(prev => (prev.includes(timeStr) ? prev : [...prev, timeStr]));
   };
 
-  const handleSelectCylinderTime = (timeStr: string) => {
-    if (!selectedTimes.includes(timeStr)) {
-      setSelectedTimes([...selectedTimes, timeStr]);
-    }
+  const removeSelectedTime = (timeStr: string) => {
+    setSelectedTimes(prev => (prev.length > 1 ? prev.filter(t => t !== timeStr) : prev));
   };
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -166,14 +161,27 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
       ? `${toPersianNumbers(mlValue)} میلی‌لیتر(cc) - ${spoonLabel(mlValue)}`
       : `${toPersianNumbers(countValue)} عدد`;
 
+    // Derive the actual clock times / weekdays to store from the selected repeat pattern
+    const computedTimes = frequency === 'هر چند ساعت'
+      ? computeIntervalTimes(intervalHours)
+      : selectedTimes.length > 0 ? selectedTimes : ['۰۸:۰۰'];
+
+    const computedSelectedDays = frequency === 'روزهای هفته'
+      ? computeWeekdaySchedule(intervalDays).allDays
+      : undefined;
+
+    const computedIntervalHours = frequency === 'هر چند ساعت' ? intervalHours : undefined;
+
     if (isEditing && editMedication) {
       const updatedMed: Medication = {
         ...editMedication,
         name: name.trim(),
         form,
         dose: doseText,
-        times: selectedTimes.length > 0 ? selectedTimes : ['۰۸:۰۰'],
+        times: computedTimes,
         frequency,
+        customIntervalHours: computedIntervalHours,
+        selectedDays: computedSelectedDays ?? editMedication.selectedDays,
         remainingCount: Number(remainingCount) || 0,
         totalCount: Number(totalCount) || 0,
         alertThreshold: Number(alertThreshold) || 5,
@@ -182,7 +190,6 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
         photoUrl
       };
       onUpdateMedication?.(updatedMed);
-      if (isElderlyMode) speakPersian(`داروی ${updatedMed.name} با موفقیت ویرایش شد.`);
       onClose();
       return;
     }
@@ -192,8 +199,10 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
       name: name.trim(),
       form,
       dose: doseText,
-      times: selectedTimes.length > 0 ? selectedTimes : ['۰۸:۰۰'],
+      times: computedTimes,
       frequency,
+      customIntervalHours: computedIntervalHours,
+      selectedDays: computedSelectedDays,
       remainingCount: Number(remainingCount) || 30,
       totalCount: Number(totalCount) || 30,
       alertThreshold: Number(alertThreshold) || 5,
@@ -206,7 +215,6 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
     };
 
     onAddMedication(newMed);
-    if (isElderlyMode) speakPersian(`داروی ${newMed.name} با موفقیت در داروتو ثبت شد.`);
     onClose();
   };
 
@@ -219,7 +227,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
             <div className="p-2.5 bg-gradient-to-tr from-emerald-500 to-teal-600 text-white rounded-2xl shadow-md">
               {isEditing ? <Pencil className="w-6 h-6" /> : <Plus className="w-6 h-6" />}
             </div>
-            <h3 className={`font-black text-slate-800 dark:text-white ${isElderlyMode ? 'text-2xl' : 'text-lg sm:text-xl'}`}>
+            <h3 className="font-black text-slate-800 dark:text-white text-lg sm:text-xl">
               {isEditing ? 'ویرایش دارو' : 'افزودن دارو'}
             </h3>
           </div>
@@ -246,9 +254,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                 placeholder="نام دارو را تایپ کنید..."
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className={`w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl font-bold text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500 transition-colors ${
-                  isElderlyMode ? 'text-xl py-4' : 'text-sm'
-                }`}
+                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl font-bold text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500 transition-colors text-sm"
               />
             </div>
 
@@ -256,22 +262,26 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
               <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
                 ۲. نوع دارو:
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {forms.map(f => (
-                  <button
-                    type="button"
-                    key={f.id}
-                    onClick={() => setForm(f.id)}
-                    className={`flex flex-col items-center justify-center p-3 rounded-2xl border transition-all ${
-                      form === f.id
-                        ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300 font-bold scale-105 shadow-sm'
-                        : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span className="text-base mb-1">{f.emoji}</span>
-                    <span className={isElderlyMode ? 'text-base font-bold' : 'text-xs font-semibold'}>{f.label}</span>
-                  </button>
-                ))}
+              <div className="grid grid-cols-4 gap-2">
+                {forms.map(f => {
+                  const Icon = f.icon;
+                  const isActive = form === f.id;
+                  return (
+                    <button
+                      type="button"
+                      key={f.id}
+                      onClick={() => setForm(f.id)}
+                      className={`flex flex-col items-center justify-center gap-1 py-2 rounded-xl border transition-all ${
+                        isActive
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300 font-bold shadow-sm'
+                          : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" strokeWidth={2.25} />
+                      <span className="text-[11px] font-semibold">{f.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -360,30 +370,26 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
               </div>
             </div>
 
-            {/* STEP 3: Times (Cylinder Time Picker) */}
+            {/* STEP 3: Times (frequency-aware schedule picker) */}
             <div className="space-y-3">
               <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300">
-                ساعت دقیق مصرف دارو
+                {frequency === 'هر روز'
+                  ? 'ساعت دقیق مصرف دارو'
+                  : frequency === 'هر چند ساعت'
+                    ? 'فاصلهٔ زمانی مصرف'
+                    : 'فاصلهٔ روزهای مصرف'}
               </label>
 
-              {/* 3D Cylinder Time Picker Component */}
               <CylinderTimePicker
-                initialTime="09:00"
-                onChangeTime={() => {}}
-                onSelectTime={handleSelectCylinderTime}
+                frequency={frequency}
+                selectedTimes={selectedTimes}
+                onAddTime={addSelectedTime}
+                onRemoveTime={removeSelectedTime}
+                intervalHours={intervalHours}
+                onChangeIntervalHours={setIntervalHours}
+                intervalDays={intervalDays}
+                onChangeIntervalDays={setIntervalDays}
               />
-
-              {/* Selected times display */}
-              <div className="flex flex-wrap gap-2 mt-2">
-                <span className="text-xs text-slate-500 font-bold self-center">نوبت‌های افزوده‌شده:</span>
-                {selectedTimes.map(t => (
-                  <span key={t} className="bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 px-3.5 py-1.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 border border-emerald-200/60 dark:border-emerald-800">
-                    <Clock className="w-3.5 h-3.5" />
-                    ساعت {toPersianNumbers(t)}
-                    <button type="button" onClick={() => toggleTime(t)} className="text-rose-500 font-bold hover:text-rose-700 mr-1 p-0.5 rounded-full hover:bg-rose-100 dark:hover:bg-rose-950/50">×</button>
-                  </span>
-                ))}
-              </div>
             </div>
 
             {/* STEP 3.5: Medication Photo Upload / Camera Capture */}

@@ -8,7 +8,6 @@ interface SettingsViewProps {
   userAvatarUrl?: string;
   fontSize: FontSize;
   onSave: (data: { userName: string; userAvatarUrl?: string; fontSize: FontSize }) => void;
-  isElderlyMode?: boolean;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -16,8 +15,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   userName,
   userAvatarUrl,
   fontSize,
-  onSave,
-  isElderlyMode = false
+  onSave
 }) => {
   const [name, setName] = useState(userName);
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>(userAvatarUrl);
@@ -59,7 +57,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div className="p-2.5 bg-gradient-to-tr from-teal-500 to-emerald-600 text-white rounded-2xl shadow-md">
               <SettingsIcon className="w-6 h-6" />
             </div>
-            <h3 className={`font-black text-slate-800 dark:text-white ${isElderlyMode ? 'text-2xl' : 'text-lg sm:text-xl'}`}>
+            <h3 className="font-black text-slate-800 dark:text-white text-lg sm:text-xl">
               تنظیمات برنامه
             </h3>
           </div>

@@ -2,16 +2,13 @@ import React, { useRef, useState } from 'react';
 import { 
   Home, 
   Pill, 
-  BarChart3, 
-  Volume2, 
   Moon, 
   Sun, 
   Send, 
   Instagram, 
   Camera,
   Share2,
-  Settings as SettingsIcon,
-  UserCheck
+  Settings as SettingsIcon
 } from 'lucide-react';
 import { NavigationTab } from '../../types';
 import { toPersianNumbers } from '../../utils/persian';
@@ -23,8 +20,6 @@ interface SideDrawerProps {
   onSelectTab: (tab: NavigationTab) => void;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
-  isElderlyMode: boolean;
-  onToggleElderlyMode: () => void;
   onOpenSettings: () => void;
   userName?: string;
   userAvatarUrl?: string;
@@ -42,8 +37,6 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
   onSelectTab,
   isDarkMode,
   onToggleDarkMode,
-  isElderlyMode,
-  onToggleElderlyMode,
   onOpenSettings,
   userName = 'کاربر داروتو',
   userAvatarUrl,
@@ -94,16 +87,16 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 animate-in fade-in duration-200">
       {/* Backdrop */}
       <div 
         className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" 
         onClick={onClose}
       />
 
-      {/* Drawer Content - RTL Right Slide, swipe-right to dismiss */}
+      {/* Drawer Content - fixed to the top-right corner, smaller floating panel (not full screen height), swipe-right to dismiss */}
       <div 
-        className="relative w-full max-w-xs sm:max-w-sm bg-[#F0FDF4]/90 dark:bg-slate-900 h-full shadow-2xl flex flex-col justify-between overflow-y-auto z-10 p-5 rounded-l-[36px] border-l border-white/40 dark:border-slate-800 animate-in slide-in-from-right duration-300"
+        className="fixed top-4 right-4 left-4 sm:left-auto sm:w-full sm:max-w-sm bg-[#F0FDF4]/95 dark:bg-slate-900 max-h-[85vh] shadow-2xl flex flex-col overflow-y-auto z-10 p-5 rounded-[32px] border border-white/40 dark:border-slate-800 animate-in slide-in-from-right duration-300"
         style={{
           transform: `translateX(${dragX}px)`,
           opacity: Math.max(0.3, 1 - dragX / 300),
@@ -192,27 +185,17 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                 </div>
               </div>
 
-              {/* Bottom Action Row: Health Profile (opens Reports) + Settings */}
+              {/* Bottom Action Row: Settings */}
               <div className="w-full flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    onSelectTab('reports');
-                    onClose();
-                  }}
-                  className="flex-1 py-2.5 px-4 bg-teal-500/15 dark:bg-teal-950/60 hover:bg-teal-500/25 text-teal-700 dark:text-teal-300 rounded-2xl font-bold text-xs transition-all border border-teal-200/60 dark:border-teal-800/60 flex items-center justify-center gap-1.5"
-                >
-                  <UserCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                  <span>پروفایل سلامت</span>
-                </button>
                 <button
                   onClick={() => {
                     onOpenSettings();
                     onClose();
                   }}
-                  className="p-2.5 bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-2xl hover:scale-105 transition-all shadow-xs border border-slate-200/60 dark:border-slate-600"
-                  title="تنظیمات"
+                  className="flex-1 py-2.5 px-4 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-2xl font-bold text-xs transition-all border border-slate-200/60 dark:border-slate-600 flex items-center justify-center gap-1.5"
                 >
                   <SettingsIcon className="w-4 h-4 text-slate-500 dark:text-slate-300" />
+                  <span>تنظیمات</span>
                 </button>
               </div>
 
@@ -261,54 +244,6 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                 </div>
                 <span>مدیریت داروها</span>
               </div>
-            </button>
-          </div>
-
-          {/* Section 2: Analytics & Special Modes */}
-          <div className="space-y-2">
-            <span className="text-xs font-bold text-slate-400 px-3 block text-right">
-              برنامه‌ریزی و ارزیابی
-            </span>
-
-            <button
-              onClick={() => {
-                onSelectTab('reports');
-                onClose();
-              }}
-              className={`w-full flex items-center justify-between px-4 py-3.5 rounded-[22px] transition-all font-bold ${
-                currentTab === 'reports'
-                  ? 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-500/30'
-                  : 'bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-xl ${currentTab === 'reports' ? 'bg-white/20' : 'bg-blue-50 dark:bg-blue-950/40 text-blue-600'}`}>
-                  <BarChart3 className="w-5 h-5" />
-                </div>
-                <span>ثبت روزانه و آمار</span>
-              </div>
-            </button>
-
-            {/* Elderly Mode Toggle */}
-            <button
-              onClick={() => {
-                onToggleElderlyMode();
-              }}
-              className={`w-full flex items-center justify-between px-4 py-3.5 rounded-[22px] border transition-all font-bold ${
-                isElderlyMode
-                  ? 'bg-teal-600 text-white border-teal-500 shadow-md'
-                  : 'bg-white/70 dark:bg-slate-800/60 border-slate-200/50 dark:border-slate-700/50 text-slate-700 dark:text-slate-200 hover:bg-white'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-xl ${isElderlyMode ? 'bg-white/20' : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600'}`}>
-                  <Volume2 className="w-5 h-5" />
-                </div>
-                <span>حالت سالمندان (راهنمای صوتی)</span>
-              </div>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                {isElderlyMode ? 'فعال' : 'غیرفعال'}
-              </span>
             </button>
           </div>
         </div>

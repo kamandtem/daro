@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Medication, MedicationForm } from '../../types';
-import { toPersianNumbers, speakPersian } from '../../utils/persian';
-import { Pill, AlertTriangle, Plus, Trash2, Pencil, CheckCircle, Volume2, Search, Filter, Clock } from 'lucide-react';
+import { toPersianNumbers } from '../../utils/persian';
+import { Pill, AlertTriangle, Plus, Trash2, Pencil, CheckCircle, Search, Filter, Clock } from 'lucide-react';
 
 interface MedicationListProps {
   medications: Medication[];
@@ -10,7 +10,6 @@ interface MedicationListProps {
   onEditMedication: (med: Medication) => void;
   onRefillStock: (id: string, amount: number) => void;
   onOpenAddWizard: () => void;
-  isElderlyMode: boolean;
 }
 
 const formEmoji = (form: Medication['form']) =>
@@ -22,8 +21,7 @@ export const MedicationList: React.FC<MedicationListProps> = ({
   onDeleteMedication,
   onEditMedication,
   onRefillStock,
-  onOpenAddWizard,
-  isElderlyMode
+  onOpenAddWizard
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterForm, setFilterForm] = useState<string>('all');
@@ -41,7 +39,7 @@ export const MedicationList: React.FC<MedicationListProps> = ({
       {/* Top Banner & Title - centered */}
       <div className="flex flex-col items-center text-center gap-4 mb-6">
         <div>
-          <h2 className={`font-black text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 ${isElderlyMode ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'}`}>
+          <h2 className="font-black text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 text-xl sm:text-2xl">
             <Pill className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
             <span>داروهای من و مدیریت موجودی</span>
           </h2>
@@ -52,9 +50,7 @@ export const MedicationList: React.FC<MedicationListProps> = ({
 
         <button
           onClick={onOpenAddWizard}
-          className={`flex items-center justify-center gap-2 bg-gradient-to-tr from-emerald-600 via-teal-500 to-blue-600 text-white font-bold rounded-2xl shadow-lg shadow-emerald-500/20 hover:scale-105 active:scale-95 transition-all ${
-            isElderlyMode ? 'px-6 py-3.5 text-base' : 'px-4 py-2.5 text-xs sm:text-sm'
-          }`}
+          className="flex items-center justify-center gap-2 bg-gradient-to-tr from-emerald-600 via-teal-500 to-blue-600 text-white font-bold rounded-2xl shadow-lg shadow-emerald-500/20 hover:scale-105 active:scale-95 transition-all px-4 py-2.5 text-xs sm:text-sm"
         >
           <Plus className="w-5 h-5" />
           <span>افزودن داروی جدید</span>
@@ -146,18 +142,9 @@ export const MedicationList: React.FC<MedicationListProps> = ({
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <h3 className={`font-black text-slate-900 dark:text-white truncate ${isElderlyMode ? 'text-2xl' : 'text-lg sm:text-xl'}`}>
+                        <h3 className="font-black text-slate-900 dark:text-white truncate text-lg sm:text-xl">
                           {med.name}
                         </h3>
-                        {isElderlyMode && (
-                          <button
-                            onClick={() => speakPersian(`داروی ${med.name}. مقدار مصرف: ${med.dose}. باقی‌مانده: ${med.remainingCount} عدد.`)}
-                            className="p-1 bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 rounded-lg hover:scale-110 shrink-0"
-                            title="تلفظ صوتی"
-                          >
-                            <Volume2 className="w-4 h-4" />
-                          </button>
-                        )}
                       </div>
 
                       {/* Schedule & Dose pill rows, matching the home panel card rows */}

@@ -1,18 +1,16 @@
 import React from 'react';
 import { NavigationTab } from '../../types';
-import { Home, Pill, BarChart3, Plus } from 'lucide-react';
+import { Home, Pill, Plus } from 'lucide-react';
 
 interface NavigationProps {
   currentTab: NavigationTab;
   onSelectTab: (tab: NavigationTab) => void;
-  isElderlyMode?: boolean;
 }
 
-export const Navigation: React.FC<NavigationProps> = ({ currentTab, onSelectTab, isElderlyMode = false }) => {
+export const Navigation: React.FC<NavigationProps> = ({ currentTab, onSelectTab }) => {
   const navItems = [
     { id: 'today' as const, icon: Home, label: 'خانه' },
-    { id: 'medications' as const, icon: Pill, label: 'دارو' },
-    { id: 'reports' as const, icon: BarChart3, label: 'گزارش' }
+    { id: 'medications' as const, icon: Pill, label: 'دارو' }
   ];
 
   return (
@@ -22,14 +20,12 @@ export const Navigation: React.FC<NavigationProps> = ({ currentTab, onSelectTab,
         {/* Floating Circular Animated Action Button (Plus Icon) - Positioned on the RIGHT side in RTL */}
         <button
           onClick={() => onSelectTab('add')}
-          className={`group shrink-0 bg-gradient-to-tr from-teal-500 to-emerald-400 text-white rounded-full flex items-center justify-center shadow-xl shadow-teal-500/35 hover:scale-110 active:scale-95 transition-all duration-300 border-2 border-white dark:border-slate-900 relative ${
-            isElderlyMode ? 'w-16 h-16' : 'w-14 h-14 sm:w-16 sm:h-16'
-          }`}
+          className="group shrink-0 bg-gradient-to-tr from-teal-500 to-emerald-400 text-white rounded-full flex items-center justify-center shadow-xl shadow-teal-500/35 hover:scale-110 active:scale-95 transition-all duration-300 border-2 border-white dark:border-slate-900 relative w-14 h-14 sm:w-16 sm:h-16"
           title="افزودن داروی جدید"
         >
           {/* Pulsing ring animation */}
           <span className="absolute inset-0 rounded-full bg-teal-400 opacity-40 animate-ping group-hover:opacity-75" />
-          <Plus className={`${isElderlyMode ? 'w-8 h-8' : 'w-7 h-7'} stroke-[2.8] relative z-10 transition-transform duration-300 group-hover:rotate-90`} />
+          <Plus className="w-7 h-7 stroke-[2.8] relative z-10 transition-transform duration-300 group-hover:rotate-90" />
         </button>
 
         {/* Main Floating Capsule Navigation Bar */}
@@ -49,8 +45,8 @@ export const Navigation: React.FC<NavigationProps> = ({ currentTab, onSelectTab,
                 }`}
                 title={item.label}
               >
-                <Icon className={`${isElderlyMode ? 'w-7 h-7' : 'w-6 h-6'} stroke-[2.2]`} />
-                <span className={`font-bold leading-none ${isElderlyMode ? 'text-[11px]' : 'text-[10px]'}`}>{item.label}</span>
+                <Icon className="w-6 h-6 stroke-[2.2]" />
+                <span className="font-bold leading-none text-[10px]">{item.label}</span>
               </button>
             );
           })}

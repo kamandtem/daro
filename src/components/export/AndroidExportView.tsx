@@ -5,11 +5,7 @@ import { toPersianNumbers } from '../../utils/persian';
 import JSZip from 'jszip';
 import { Package, Download, Check, Copy, Code2, Terminal, ShieldCheck, GitBranch, Sparkles, Smartphone, Layers, Database, Cpu } from 'lucide-react';
 
-interface AndroidExportViewProps {
-  isElderlyMode?: boolean;
-}
-
-export const AndroidExportView: React.FC<AndroidExportViewProps> = ({ isElderlyMode }) => {
+export const AndroidExportView: React.FC = () => {
   const [selectedFile, setSelectedFile] = useState<AndroidProjectFile>(ANDROID_PROJECT_FILES[0]);
   const [copied, setCopied] = useState(false);
   const [isZipping, setIsZipping] = useState(false);

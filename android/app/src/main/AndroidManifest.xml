@@ -38,15 +38,4 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-
-    <!-- Required so medication reminder notifications can be shown at all (Android 13+) -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Lets reminders fire at the exact scheduled minute instead of being delayed by the system -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- Needed for the notification's vibration pattern -->
-    <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Lets the device wake up briefly to deliver a reminder on time even when idle/asleep -->
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Reschedules pending reminders after the phone restarts -->
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 </manifest>

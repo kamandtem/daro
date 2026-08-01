@@ -1,14 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { requestNotificationPermission, triggerSimulatedReminder } from '../../services/storageService';
 import { Bell, Menu, Activity, Clock, Sparkles, X } from 'lucide-react';
-import { speakPersian, toEnglishNumbers, toPersianNumbers } from '../../utils/persian';
+import { toEnglishNumbers, toPersianNumbers } from '../../utils/persian';
 import { Medication, DoseLog } from '../../types';
 
 interface HeaderProps {
   onOpenMenu: () => void;
   medications: Medication[];
   logs: DoseLog[];
-  isElderlyMode?: boolean;
 }
 
 // Converts a "HH:MM" (Persian or English digits) schedule time into minutes-of-day
@@ -22,8 +21,7 @@ const timeToMinutes = (time: string): number => {
 export const Header: React.FC<HeaderProps> = ({
   onOpenMenu,
   medications,
-  logs,
-  isElderlyMode = false
+  logs
 }) => {
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -76,8 +74,6 @@ export const Header: React.FC<HeaderProps> = ({
     triggerSimulatedReminder('یادآور داروتو (تست)', 'زمان مصرف دارو رسیده است!');
     if (!granted) {
       alert('یادآور داروتو: زمان مصرف دارو رسیده است!');
-    } else if (isElderlyMode) {
-      speakPersian('یادآور داروتو: زمان مصرف دارو رسیده است.');
     }
   };
 

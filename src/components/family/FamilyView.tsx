@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FamilyMember } from '../../types';
-import { toPersianNumbers, speakPersian } from '../../utils/persian';
+import { toPersianNumbers } from '../../utils/persian';
 import { Users, Plus, CheckCircle2, Clock, AlertCircle, Heart, Shield, Sparkles } from 'lucide-react';
 
 interface FamilyViewProps {
@@ -8,15 +8,13 @@ interface FamilyViewProps {
   selectedProfileId: string;
   onSelectProfile: (id: string) => void;
   onAddMember: (member: FamilyMember) => void;
-  isElderlyMode: boolean;
 }
 
 export const FamilyView: React.FC<FamilyViewProps> = ({
   members,
   selectedProfileId,
   onSelectProfile,
-  onAddMember,
-  isElderlyMode
+  onAddMember
 }) => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [newName, setNewName] = useState('');
@@ -48,7 +46,6 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
     };
 
     onAddMember(newMember);
-    if (isElderlyMode) speakPersian(`پروفایل جدید برای ${newMember.name} اضافه شد.`);
     setNewName('');
     setShowAddModal(false);
   };
@@ -58,7 +55,7 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className={`font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 ${isElderlyMode ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'}`}>
+          <h2 className="font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 text-xl sm:text-2xl">
             <Heart className="w-6 h-6 text-rose-600 dark:text-rose-400" />
             <span>حالت خانواده (مدیریت داروی عزیزان)</span>
           </h2>
@@ -69,9 +66,7 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
 
         <button
           onClick={() => setShowAddModal(true)}
-          className={`flex items-center justify-center gap-2 bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold rounded-2xl shadow-lg shadow-rose-500/25 hover:scale-105 active:scale-95 transition-all ${
-            isElderlyMode ? 'px-6 py-3.5 text-base' : 'px-4 py-2.5 text-xs sm:text-sm'
-          }`}
+          className="flex items-center justify-center gap-2 bg-gradient-to-r from-rose-600 to-pink-600 text-white font-bold rounded-2xl shadow-lg shadow-rose-500/25 hover:scale-105 active:scale-95 transition-all px-4 py-2.5 text-xs sm:text-sm"
         >
           <Plus className="w-5 h-5" />
           <span>افزودن عضو خانواده</span>
@@ -85,7 +80,7 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
           <Shield className="w-4 h-4" />
           <span>گزارش لحظه‌ای مراقبت خانواده</span>
         </div>
-        <h3 className={`font-black tracking-tight mb-2 ${isElderlyMode ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'}`}>
+        <h3 className="font-black tracking-tight mb-2 text-xl sm:text-2xl">
           مامان امروز دارویش را مصرف کرده ✅
         </h3>
         <p className="text-xs sm:text-sm text-rose-100 font-medium max-w-lg leading-relaxed">
@@ -103,7 +98,6 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
               key={member.id}
               onClick={() => {
                 onSelectProfile(member.id);
-                if (isElderlyMode) speakPersian(`تغییر به پروفایل ${member.name}. وضعیت: ${member.todayStatusText}`);
               }}
               className={`group bg-white/40 dark:bg-slate-900/50 backdrop-blur-xl rounded-[32px] p-6 border-2 transition-all cursor-pointer shadow-xl hover:shadow-2xl hover:bg-white/60 dark:hover:bg-slate-900/70 relative overflow-hidden ${
                 isSelected
@@ -121,7 +115,7 @@ export const FamilyView: React.FC<FamilyViewProps> = ({
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className={`font-black text-slate-800 dark:text-white ${isElderlyMode ? 'text-xl' : 'text-lg'}`}>
+                      <h4 className="font-black text-slate-800 dark:text-white text-lg">
                         {member.name}
                       </h4>
                       {isSelected && (

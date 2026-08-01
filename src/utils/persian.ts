@@ -46,7 +46,7 @@ export function getPersianTodayString(): string {
 export const PERSIAN_WEEKDAYS = ['شنبه', 'یک‌شنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
 
 /**
- * Speech synthesis for Elderly Mode accessibility (حالت سالمندان)
+ * Persian text-to-speech helper (currently unused; kept for potential future accessibility features)
  */
 export function speakPersian(text: string, onStart?: () => void, onEnd?: () => void) {
   if (!('speechSynthesis' in window)) {

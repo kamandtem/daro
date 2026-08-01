@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { AppState, Medication, DoseStatus, NavigationTab, FontSize } from './types';
 import { loadAppState, saveAppState } from './services/storageService';
-import { ensureNotificationPermission, scheduleMedicationNotifications } from './services/notificationService';
 import { Header } from './components/common/Header';
 import { Navigation } from './components/common/Navigation';
 import { SideDrawer } from './components/common/SideDrawer';
@@ -10,7 +9,6 @@ import { Onboarding } from './components/onboarding/Onboarding';
 import { StackedCards } from './components/home/StackedCards';
 import { MedicationList } from './components/medications/MedicationList';
 import { AddMedicationWizard } from './components/medications/AddMedicationWizard';
-import { ReportsView } from './components/reports/ReportsView';
 import { SettingsView } from './components/settings/SettingsView';
 import { LogOut } from 'lucide-react';
 
@@ -27,7 +25,6 @@ export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
-  const [focusedMedId, setFocusedMedId] = useState<string | null>(null);
 
   // Keep the latest UI/nav state in a ref so the native back-button
   // listener (registered once) always sees fresh values.
@@ -73,10 +70,6 @@ export default function App() {
     } else {
       setState(prev => ({ ...prev, currentTab: tab }));
     }
-  };
-
-  const handleToggleElderlyMode = () => {
-    setState(prev => ({ ...prev, isElderlyMode: !prev.isElderlyMode }));
   };
 
   const handleToggleDarkMode = () => {
@@ -252,49 +245,6 @@ export default function App() {
     };
   }, [handleBackButton]);
 
-  // Ask for notification permission right away (on first launch), regardless
-  // of which screen (splash/onboarding/main) is currently showing.
-  useEffect(() => {
-    ensureNotificationPermission().catch(e => console.warn('Notification permission request failed:', e));
-  }, []);
-
-  // Keep scheduled reminders in sync whenever the medication list changes.
-  useEffect(() => {
-    scheduleMedicationNotifications(state.medications).catch(e =>
-      console.warn('Failed to schedule medication reminders:', e)
-    );
-  }, [state.medications]);
-
-  // When the user taps a reminder notification, jump to the home tab and
-  // bring that medication's card to the front - even if the app was closed.
-  useEffect(() => {
-    let removeListener: (() => void) | undefined;
-    let cancelled = false;
-
-    (async () => {
-      try {
-        const { LocalNotifications } = await import('@capacitor/local-notifications');
-        const handle = await LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
-          const medId = action.notification?.extra?.medId as string | undefined;
-          setState(prev => ({ ...prev, currentTab: 'today' }));
-          if (medId) setFocusedMedId(medId);
-        });
-        if (cancelled) {
-          handle.remove();
-        } else {
-          removeListener = () => handle.remove();
-        }
-      } catch (e) {
-        console.warn('Local notification tap listener unavailable:', e);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      removeListener?.();
-    };
-  }, []);
-
   const handleConfirmExit = async () => {
     try {
       const { App: CapacitorApp } = await import('@capacitor/app');
@@ -318,7 +268,7 @@ export default function App() {
 
   // 3. Main Application Render
   return (
-    <div className={`min-h-screen pb-28 bg-gradient-to-br from-[#E0F2F1] via-[#F0FDF4] to-[#E0F7FA] dark:from-slate-950 dark:via-teal-950/40 dark:to-slate-900 text-[#1A2E35] dark:text-slate-100 relative overflow-x-hidden ${state.isElderlyMode ? 'text-lg font-bold' : FONT_SIZE_CLASS[state.fontSize]}`}>
+    <div className={`min-h-screen pb-28 bg-gradient-to-br from-[#E0F2F1] via-[#F0FDF4] to-[#E0F7FA] dark:from-slate-950 dark:via-teal-950/40 dark:to-slate-900 text-[#1A2E35] dark:text-slate-100 relative overflow-x-hidden ${FONT_SIZE_CLASS[state.fontSize]}`}>
       {/* Background Mesh Orbs for Frosted Glass Effect */}
       <div className="fixed top-[-100px] left-[-100px] w-80 h-80 bg-teal-300 dark:bg-teal-600/20 rounded-full mix-blend-multiply dark:mix-blend-lighten filter blur-3xl opacity-40 pointer-events-none z-0" />
       <div className="fixed bottom-[100px] right-[-50px] w-96 h-96 bg-blue-300 dark:bg-blue-600/20 rounded-full mix-blend-multiply dark:mix-blend-lighten filter blur-3xl opacity-40 pointer-events-none z-0" />
@@ -329,7 +279,6 @@ export default function App() {
         onOpenMenu={() => setIsMenuOpen(true)}
         medications={profileMeds}
         logs={profileLogs}
-        isElderlyMode={state.isElderlyMode}
       />
 
       {/* Side Drawer Menu matching Image 3 */}
@@ -340,8 +289,6 @@ export default function App() {
         onSelectTab={handleSelectTab}
         isDarkMode={state.isDarkMode}
         onToggleDarkMode={handleToggleDarkMode}
-        isElderlyMode={state.isElderlyMode}
-        onToggleElderlyMode={handleToggleElderlyMode}
         onOpenSettings={() => setIsSettingsOpen(true)}
         userName={state.userName}
         userAvatarUrl={state.userAvatarUrl}
@@ -359,9 +306,6 @@ export default function App() {
             medications={profileMeds.filter(m => m.isActive)}
             logs={profileLogs}
             onUpdateStatus={handleUpdateDoseStatus}
-            isElderlyMode={state.isElderlyMode}
-            focusMedId={focusedMedId}
-            onConsumeFocus={() => setFocusedMedId(null)}
           />
         )}
 
@@ -373,15 +317,6 @@ export default function App() {
             onEditMedication={handleEditMedication}
             onRefillStock={handleRefillStock}
             onOpenAddWizard={() => setShowAddWizard(true)}
-            isElderlyMode={state.isElderlyMode}
-          />
-        )}
-
-        {state.currentTab === 'reports' && (
-          <ReportsView
-            medications={profileMeds}
-            logs={profileLogs}
-            isElderlyMode={state.isElderlyMode}
           />
         )}
 
@@ -391,7 +326,6 @@ export default function App() {
       <Navigation
         currentTab={state.currentTab}
         onSelectTab={handleSelectTab}
-        isElderlyMode={state.isElderlyMode}
       />
 
       {/* Quick Add Wizard Modal */}
@@ -401,7 +335,6 @@ export default function App() {
           onUpdateMedication={handleUpdateMedication}
           editMedication={editingMedication ?? undefined}
           onClose={handleCloseAddWizard}
-          isElderlyMode={state.isElderlyMode}
         />
       )}
 
@@ -413,7 +346,6 @@ export default function App() {
           userAvatarUrl={state.userAvatarUrl}
           fontSize={state.fontSize}
           onSave={handleSaveSettings}
-          isElderlyMode={state.isElderlyMode}
         />
       )}
 
