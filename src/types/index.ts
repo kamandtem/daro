@@ -24,6 +24,7 @@ export interface Medication {
   instructions?: string; // e.g. "بعد از غذا با یک لیوان آب کامل"
   photoUrl?: string; // Base64 or image URL of medication
   createdAt: string;
+  scheduleStartAt?: string; // ISO datetime — when the user chose for the dosing schedule to start counting
 }
 
 export interface DoseLog {
@@ -72,6 +73,7 @@ export interface AndroidProjectFile {
 export type NavigationTab = 
   | 'today' 
   | 'medications' 
+  | 'reports'
   | 'add';
 
 export type FontSize = 'small' | 'medium' | 'large';

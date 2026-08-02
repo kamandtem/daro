@@ -105,30 +105,31 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
         </p>
       </div>
 
-      {/* STACKED CARDS CONTAINER — horizontal fan: upcoming on the left, taken on the right */}
-      <div className="relative w-full max-w-md h-[400px] sm:h-[440px] flex items-center justify-center my-2 sm:my-4 overflow-visible">
+      {/* STACKED CARDS CONTAINER — true "deck" stack: cards sit directly behind one another,
+          peeking out above (upcoming) and below (taken), like a pile viewed head-on */}
+      <div className="relative w-full max-w-md h-[430px] sm:h-[470px] flex items-center justify-center my-2 sm:my-4 overflow-visible">
 
-        {/* UPCOMING (next-turn) mini cards — fan out to the LEFT, shrinking with distance from center */}
+        {/* UPCOMING (next-turn) mini cards — stacked BEHIND the front card, peeking above it */}
         {pendingMeds.slice(1, 4).map((med, idx) => {
-          const i = idx + 1; // 1, 2, 3 — distance from center
-          const scale = Math.max(0.6, 1 - i * 0.13);
-          const offsetPx = i * 90;
-          const opacity = Math.max(0.3, 1 - i * 0.22);
-          const blur = i >= 2 ? (i - 1) * 1.2 : 0;
-          const zIndex = 30 - i * 2;
+          const i = idx + 1; // 1, 2, 3 — distance from center (closest first)
+          const scale = 1 - i * 0.055;
+          const widthPct = 100 - i * 7; // slightly narrower with each layer
+          const offsetPx = i * 20; // tight peek so the layer behind is still clearly a stacked card
+          const opacity = Math.max(0.55, 1 - i * 0.16);
+          const zIndex = 39 - i;
 
           return (
             <div
               key={med.id}
-              className="absolute left-1/2 top-1/2 w-[180px] sm:w-[200px] transition-all duration-300 ease-out pointer-events-none"
+              className="absolute left-1/2 top-1/2 transition-all duration-300 ease-out pointer-events-none"
               style={{
-                transform: `translate(calc(-50% - ${offsetPx}px), -50%) scale(${scale})`,
+                width: `${widthPct}%`,
+                transform: `translate(-50%, calc(-50% - ${offsetPx}px)) scale(${scale})`,
                 opacity,
-                filter: blur ? `blur(${blur}px)` : undefined,
                 zIndex
               }}
             >
-              <div className="w-full h-[300px] sm:h-[320px] rounded-[32px] bg-white/60 dark:bg-slate-800/60 backdrop-blur-xl border border-white/50 dark:border-slate-700/40 shadow-lg p-4 flex flex-col items-center justify-center gap-2 text-center">
+              <div className="w-full h-[380px] sm:h-[410px] rounded-[40px] bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl border border-white/60 dark:border-slate-700/40 shadow-lg p-5 flex flex-col items-center justify-start gap-2 text-center pt-6">
                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-400/70 to-emerald-300/70 flex items-center justify-center text-xl shadow-sm shrink-0">
                   {formEmoji(med.form)}
                 </div>
@@ -141,28 +142,29 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
           );
         })}
 
-        {/* TAKEN mini cards — pushed to the RIGHT, shrinking + blurred/faded with distance, but still identifiable */}
+        {/* TAKEN mini cards — stacked BEHIND the front card, peeking below it */}
         {takenMeds.slice(0, 4).map((med, idx) => {
           const i = idx + 1; // 1, 2, 3
-          const scale = Math.max(0.55, 1 - i * 0.14);
-          const offsetPx = i * 90;
-          const opacity = Math.max(0.4, 0.72 - i * 0.1);
-          const blur = 1.5 + i * 1.3;
-          const zIndex = 30 - i * 2;
+          const scale = 1 - i * 0.055;
+          const widthPct = 100 - i * 7;
+          const offsetPx = i * 20;
+          const opacity = Math.max(0.55, 0.85 - i * 0.14);
+          const zIndex = 39 - i;
 
           return (
             <div
               key={med.id}
-              className="absolute left-1/2 top-1/2 w-[180px] sm:w-[200px] transition-all duration-300 ease-out pointer-events-none"
+              className="absolute left-1/2 top-1/2 transition-all duration-300 ease-out pointer-events-none"
               style={{
-                transform: `translate(calc(-50% + ${offsetPx}px), -50%) scale(${scale})`,
+                width: `${widthPct}%`,
+                transform: `translate(-50%, calc(-50% + ${offsetPx}px)) scale(${scale})`,
                 opacity,
-                filter: `blur(${blur}px) grayscale(35%)`,
+                filter: 'grayscale(25%)',
                 zIndex
               }}
             >
-              <div className="relative w-full h-[300px] sm:h-[320px] rounded-[32px] bg-white/50 dark:bg-slate-800/50 backdrop-blur-xl border border-emerald-200/50 dark:border-emerald-800/30 shadow-lg p-4 flex flex-col items-center justify-center gap-2 text-center">
-                <div className="absolute top-3 right-3 w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center shadow-sm">
+              <div className="relative w-full h-[380px] sm:h-[410px] rounded-[40px] bg-white/60 dark:bg-slate-800/60 backdrop-blur-xl border border-emerald-200/50 dark:border-emerald-800/30 shadow-lg p-5 flex flex-col items-center justify-end gap-2 text-center pb-6">
+                <div className="absolute top-4 left-4 w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center shadow-sm">
                   <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
                 </div>
                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-400/70 to-teal-300/70 flex items-center justify-center text-xl shadow-sm shrink-0">

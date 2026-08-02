@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Clock } from 'lucide-react';
-import { toPersianNumbers, PERSIAN_WEEKDAYS } from '../../utils/persian';
-import { WheelPicker, WheelPickerItem } from './WheelPicker';
+import { toPersianNumbers, toEnglishNumbers, PERSIAN_WEEKDAYS } from '../../utils/persian';
+import { WheelPicker, WheelPickerItem, WHEEL_ITEM_HEIGHT } from './WheelPicker';
 import { FrequencyType } from '../../types';
 
 interface CylinderTimePickerProps {
@@ -93,22 +93,23 @@ const TurnChip: React.FC<{ children: React.ReactNode; onRemove?: () => void }> =
 );
 
 // Compact 24-hour hour/minute wheel row, reused wherever a time-of-day needs to be picked.
-const ClockWheelRow: React.FC<{ hour: number; minute: number; onChangeHour: (v: number) => void; onChangeMinute: (v: number) => void; compact?: boolean }> = ({
+// Important: this wrapper must NOT constrain height/overflow itself — WheelPicker already
+// manages its own scroll window. Doing so previously clipped the reel and made the
+// "selected" value appear to hover between two rows.
+const ClockWheelRow: React.FC<{ hour: number; minute: number; onChangeHour: (v: number) => void; onChangeMinute: (v: number) => void }> = ({
   hour,
   minute,
   onChangeHour,
-  onChangeMinute,
-  compact = false
+  onChangeMinute
 }) => (
-  <div className={`relative mx-auto ${compact ? 'max-w-[13rem] h-28' : 'max-w-xs h-48'} overflow-hidden flex items-center justify-center select-none dir-ltr`} style={{ direction: 'ltr' }}>
-    <div className={`absolute inset-x-2 ${compact ? 'h-10 rounded-xl' : 'h-12 rounded-2xl'} bg-slate-200/70 dark:bg-slate-700/80 pointer-events-none z-0 shadow-sm border border-slate-300/40 dark:border-slate-600/40`} />
-    <div className="grid grid-cols-2 w-full h-full relative z-10 text-center font-bold">
-      <div className="flex flex-col items-center justify-center h-full relative">
-        <WheelPicker items={hourItems} value={hour} onChange={onChangeHour} />
-      </div>
-      <div className="flex flex-col items-center justify-center h-full relative">
-        <WheelPicker items={minuteItems} value={minute} onChange={onChangeMinute} />
-      </div>
+  <div className="relative mx-auto max-w-xs flex items-center justify-center select-none dir-ltr" style={{ direction: 'ltr' }}>
+    <div
+      className="absolute inset-x-2 top-1/2 rounded-2xl bg-slate-200/70 dark:bg-slate-700/80 pointer-events-none z-0 shadow-sm border border-slate-300/40 dark:border-slate-600/40"
+      style={{ height: WHEEL_ITEM_HEIGHT, marginTop: -WHEEL_ITEM_HEIGHT / 2 }}
+    />
+    <div className="grid grid-cols-2 w-full relative z-10 text-center font-bold">
+      <WheelPicker items={hourItems} value={hour} onChange={onChangeHour} />
+      <WheelPicker items={minuteItems} value={minute} onChange={onChangeMinute} />
     </div>
   </div>
 );
@@ -123,8 +124,15 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
   intervalDays,
   onChangeIntervalDays
 }) => {
-  const [hour, setHour] = useState<number>(9);
-  const [minute, setMinute] = useState<number>(0);
+  const parseTime = (t?: string) => {
+    if (!t) return null;
+    const [h, m] = toEnglishNumbers(t).split(':').map(n => parseInt(n, 10));
+    if (Number.isNaN(h) || Number.isNaN(m)) return null;
+    return { h, m };
+  };
+  const initial = parseTime(selectedTimes[0]);
+  const [hour, setHour] = useState<number>(initial?.h ?? 9);
+  const [minute, setMinute] = useState<number>(initial?.m ?? 0);
 
   const addCurrentClockTime = () => {
     const timeStr = `${toPersianNumbers(hour.toString().padStart(2, '0'))}:${toPersianNumbers(minute.toString().padStart(2, '0'))}`;
@@ -168,7 +176,7 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
 
         <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2">
           <p className="text-center text-xs font-bold text-slate-500 dark:text-slate-400">ساعت دقیق مصرف در آن روزها</p>
-          <ClockWheelRow hour={hour} minute={minute} onChangeHour={setHour} onChangeMinute={setMinute} compact />
+          <ClockWheelRow hour={hour} minute={minute} onChangeHour={setHour} onChangeMinute={setMinute} />
           <div className="flex items-center justify-center">
             <button
               type="button"
@@ -180,13 +188,17 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
           </div>
         </div>
 
-        {selectedTimes.length > 0 && (
+        {selectedTimes.length > 0 ? (
           <div className="flex flex-wrap gap-2 justify-center items-center pt-3 mt-1 border-t border-slate-200/70 dark:border-slate-700/70">
             <span className="text-xs text-slate-500 font-bold">ساعت‌های مصرف:</span>
             {selectedTimes.map(t => (
               <TurnChip key={t} onRemove={() => onRemoveTime(t)}>{toPersianNumbers(t)}</TurnChip>
             ))}
           </div>
+        ) : (
+          <p className="text-center text-[11px] font-bold text-amber-600 dark:text-amber-400 pt-3 mt-1 border-t border-slate-200/70 dark:border-slate-700/70">
+            هنوز ساعتی اضافه نشده — بعد از تنظیم چرخ ساعت، دکمهٔ «افزودن این زمان» را بزنید.
+          </p>
         )}
 
         <AddedTurnsRow>
@@ -214,9 +226,15 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
       </div>
 
       <AddedTurnsRow>
-        {selectedTimes.map(t => (
-          <TurnChip key={t} onRemove={() => onRemoveTime(t)}>هر روز ساعت {toPersianNumbers(t)}</TurnChip>
-        ))}
+        {selectedTimes.length > 0 ? (
+          selectedTimes.map(t => (
+            <TurnChip key={t} onRemove={() => onRemoveTime(t)}>هر روز ساعت {toPersianNumbers(t)}</TurnChip>
+          ))
+        ) : (
+          <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+            هنوز ساعتی اضافه نشده — بعد از تنظیم چرخ ساعت، دکمهٔ «افزودن این زمان» را بزنید.
+          </span>
+        )}
       </AddedTurnsRow>
     </div>
   );

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { 
   Home, 
   Pill, 
+  BarChart3,
   Moon, 
   Sun, 
   Send, 
@@ -243,6 +244,25 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                   <Pill className="w-5 h-5" />
                 </div>
                 <span>مدیریت داروها</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                onSelectTab('reports');
+                onClose();
+              }}
+              className={`w-full flex items-center justify-between px-4 py-3.5 rounded-[22px] transition-all font-bold ${
+                currentTab === 'reports'
+                  ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-lg shadow-teal-500/30'
+                  : 'bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-xl ${currentTab === 'reports' ? 'bg-white/20' : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600'}`}>
+                  <BarChart3 className="w-5 h-5" />
+                </div>
+                <span>گزارشات و تاریخچه</span>
               </div>
             </button>
           </div>

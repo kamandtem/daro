@@ -50,7 +50,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
   editMedication,
   initialName = '',
   initialForm = 'قرص',
-  initialTimes = ['۰۸:۰۰'],
+  initialTimes = [],
   initialInstructions = ''
 }) => {
   const isEditing = !!editMedication;
@@ -73,6 +73,8 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
 
   // Schedule times
   const [selectedTimes, setSelectedTimes] = useState<string[]>(editMedication?.times ?? initialTimes);
+  const [timeError, setTimeError] = useState(false);
+  const [scheduleStartAt, setScheduleStartAt] = useState<string | undefined>(editMedication?.scheduleStartAt);
 
   // Photo
   const [photoUrl, setPhotoUrl] = useState<string | undefined>(editMedication?.photoUrl);
@@ -133,6 +135,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
 
   const addSelectedTime = (timeStr: string) => {
     setSelectedTimes(prev => (prev.includes(timeStr) ? prev : [...prev, timeStr]));
+    setTimeError(false);
   };
 
   const removeSelectedTime = (timeStr: string) => {
@@ -157,6 +160,14 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
       return;
     }
 
+    // 'هر چند ساعت' computes its times automatically; the other two modes need at
+    // least one time explicitly added via the "افزودن این زمان" button — otherwise
+    // there is nothing real to save (no more silent ۰۸:۰۰ fallback).
+    if (frequency !== 'هر چند ساعت' && selectedTimes.length === 0) {
+      setTimeError(true);
+      return;
+    }
+
     const doseText = doseType === 'ml'
       ? `${toPersianNumbers(mlValue)} میلی‌لیتر(cc) - ${spoonLabel(mlValue)}`
       : `${toPersianNumbers(countValue)} عدد`;
@@ -164,7 +175,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
     // Derive the actual clock times / weekdays to store from the selected repeat pattern
     const computedTimes = frequency === 'هر چند ساعت'
       ? computeIntervalTimes(intervalHours)
-      : selectedTimes.length > 0 ? selectedTimes : ['۰۸:۰۰'];
+      : selectedTimes;
 
     const computedSelectedDays = frequency === 'روزهای هفته'
       ? computeWeekdaySchedule(intervalDays).allDays
@@ -187,7 +198,8 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
         alertThreshold: Number(alertThreshold) || 5,
         notes: notes.trim() || editMedication.notes,
         instructions: instructions.trim() || editMedication.instructions,
-        photoUrl
+        photoUrl,
+        scheduleStartAt
       };
       onUpdateMedication?.(updatedMed);
       onClose();
@@ -211,7 +223,8 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
       notes: notes.trim() || 'ثبت شده توسط کاربر',
       instructions: instructions.trim() || 'مصرف طبق دستور پزشک',
       photoUrl,
-      createdAt: new Date().toLocaleDateString('fa-IR')
+      createdAt: new Date().toLocaleDateString('fa-IR'),
+      scheduleStartAt
     };
 
     onAddMedication(newMed);
@@ -390,6 +403,31 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                 intervalDays={intervalDays}
                 onChangeIntervalDays={setIntervalDays}
               />
+
+              {timeError && (
+                <p className="text-xs font-bold text-rose-600 dark:text-rose-400 text-center">
+                  لطفاً حداقل یک ساعت مصرف را انتخاب و با دکمهٔ «افزودن این زمان» ثبت کنید.
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setScheduleStartAt(new Date().toISOString())}
+                className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-bold border transition-all ${
+                  scheduleStartAt
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50'
+                }`}
+              >
+                {scheduleStartAt ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    زمان‌بندی از هم‌اکنون آغاز شد
+                  </>
+                ) : (
+                  'شروع زمان‌بندی از هم‌اکنون آغاز شود'
+                )}
+              </button>
             </div>
 
             {/* STEP 3.5: Medication Photo Upload / Camera Capture */}
@@ -444,11 +482,25 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                   <label className="block text-[11px] text-slate-500 mb-1">تعداد موجودی فعلی:</label>
                   <input
                     type="number"
+                    min={0}
                     value={remainingCount}
                     onChange={(e) => {
-                      setRemainingCount(Number(e.target.value));
-                      setTotalCount(Number(e.target.value));
+                      const v = Number(e.target.value);
+                      setRemainingCount(v);
+                      // Keep the "X از Y" total at least as large as what's remaining,
+                      // without overwriting a larger total the user already set.
+                      setTotalCount(prev => Math.max(prev, v));
                     }}
+                    className="w-full px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-center"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-1">تعداد کل بسته/نسخه:</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={totalCount}
+                    onChange={(e) => setTotalCount(Number(e.target.value))}
                     className="w-full px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-center"
                   />
                 </div>
@@ -456,6 +508,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                   <label className="block text-[11px] text-slate-500 mb-1">هشدار وقتی رسید به:</label>
                   <input
                     type="number"
+                    min={0}
                     value={alertThreshold}
                     onChange={(e) => setAlertThreshold(Number(e.target.value))}
                     className="w-full px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-center text-rose-600"

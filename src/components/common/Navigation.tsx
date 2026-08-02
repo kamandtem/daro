@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavigationTab } from '../../types';
-import { Home, Pill, Plus } from 'lucide-react';
+import { Home, Pill, BarChart3, Plus } from 'lucide-react';
 
 interface NavigationProps {
   currentTab: NavigationTab;
@@ -10,7 +10,8 @@ interface NavigationProps {
 export const Navigation: React.FC<NavigationProps> = ({ currentTab, onSelectTab }) => {
   const navItems = [
     { id: 'today' as const, icon: Home, label: 'خانه' },
-    { id: 'medications' as const, icon: Pill, label: 'دارو' }
+    { id: 'medications' as const, icon: Pill, label: 'دارو' },
+    { id: 'reports' as const, icon: BarChart3, label: 'گزارش' }
   ];
 
   return (

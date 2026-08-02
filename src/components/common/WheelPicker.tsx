@@ -17,7 +17,8 @@ interface WheelPickerProps {
   accentClassName?: string;
 }
 
-const ITEM_HEIGHT = 40;
+export const WHEEL_ITEM_HEIGHT = 52;
+const ITEM_HEIGHT = WHEEL_ITEM_HEIGHT;
 const VISIBLE_RADIUS = 2; // items rendered above/below the centered one
 
 // Small haptic "tick" each time the value advances by one step — mirrors the
@@ -123,13 +124,18 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
       </button>
 
       <div
-        className="relative h-[120px] w-full max-w-[9.5rem] overflow-hidden touch-none cursor-grab active:cursor-grabbing"
+        className="relative w-full max-w-[10.5rem] overflow-hidden touch-none cursor-grab active:cursor-grabbing"
+        style={{ height: ITEM_HEIGHT * (VISIBLE_RADIUS * 2 + 1) }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onPointerLeave={endDrag}
       >
+        <div
+          className="absolute inset-x-0 top-1/2 rounded-2xl bg-slate-100/80 dark:bg-slate-700/60 border border-slate-200/70 dark:border-slate-600/50 pointer-events-none z-0"
+          style={{ height: ITEM_HEIGHT, marginTop: -ITEM_HEIGHT / 2 }}
+        />
         {offsets.map(off => {
           const rawIndex = index + off;
           const itemIndex = loop ? ((rawIndex % len) + len) % len : rawIndex;
@@ -137,15 +143,15 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
           const item = items[itemIndex];
           const isCenter = off === 0;
           const dist = Math.min(Math.abs(off), 2);
-          const opacity = isCenter ? 1 : dist === 1 ? 0.45 : 0.18;
-          const scale = isCenter ? 1 : dist === 1 ? 0.8 : 0.65;
+          const opacity = isCenter ? 1 : dist === 1 ? 0.5 : 0.22;
+          const scale = isCenter ? 1 : dist === 1 ? 0.82 : 0.68;
 
           return (
             <div
               key={item.value}
-              className="absolute inset-x-0 top-1/2 flex flex-col items-center justify-center"
+              className="absolute inset-x-1 top-1/2 flex flex-col items-center justify-center px-1 z-10"
               style={{
-                height: ITEM_HEIGHT,
+                minHeight: ITEM_HEIGHT,
                 marginTop: -ITEM_HEIGHT / 2,
                 transform: `translateY(${off * ITEM_HEIGHT + dragY}px) scale(${scale})`,
                 opacity,
@@ -155,16 +161,24 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
                 willChange: 'transform'
               }}
             >
-              <span className={`font-black text-slate-800 dark:text-white flex items-baseline gap-1 ${isCenter ? 'text-xl' : 'text-sm'}`}>
-                {item.label}
-                {item.unit && (
-                  <span className={`font-bold text-slate-400 dark:text-slate-500 ${isCenter ? 'text-[11px]' : 'text-[9px]'}`}>
-                    {item.unit}
+              {isCenter ? (
+                <>
+                  <span className="font-black text-slate-800 dark:text-white text-2xl leading-tight whitespace-nowrap">
+                    {item.label}
                   </span>
-                )}
-              </span>
-              {isCenter && item.sublabel && (
-                <span className={`text-[11px] font-bold mt-0.5 ${accentClassName}`}>{item.sublabel}</span>
+                  {item.unit && (
+                    <span className="font-bold text-[11px] text-slate-400 dark:text-slate-500 leading-tight whitespace-nowrap mt-0.5">
+                      {item.unit}
+                    </span>
+                  )}
+                  {item.sublabel && (
+                    <span className={`text-[11px] font-bold leading-tight whitespace-nowrap mt-0.5 ${accentClassName}`}>{item.sublabel}</span>
+                  )}
+                </>
+              ) : (
+                <span className="font-bold text-slate-400 dark:text-slate-500 text-base leading-tight whitespace-nowrap">
+                  {item.label}
+                </span>
               )}
             </div>
           );

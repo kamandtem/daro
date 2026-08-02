@@ -9,6 +9,7 @@ import { Onboarding } from './components/onboarding/Onboarding';
 import { StackedCards } from './components/home/StackedCards';
 import { MedicationList } from './components/medications/MedicationList';
 import { AddMedicationWizard } from './components/medications/AddMedicationWizard';
+import { ReportsView } from './components/reports/ReportsView';
 import { SettingsView } from './components/settings/SettingsView';
 import { LogOut } from 'lucide-react';
 
@@ -317,6 +318,13 @@ export default function App() {
             onEditMedication={handleEditMedication}
             onRefillStock={handleRefillStock}
             onOpenAddWizard={() => setShowAddWizard(true)}
+          />
+        )}
+
+        {state.currentTab === 'reports' && (
+          <ReportsView
+            medications={profileMeds}
+            logs={profileLogs}
           />
         )}
 
