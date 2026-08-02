@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Medication, MedicationForm, FrequencyType } from '../../types';
 import { toPersianNumbers, toEnglishNumbers } from '../../utils/persian';
 import { Pill, Droplet, Syringe, Pipette, Package, Plus, X, CheckCircle2, Camera, ChevronDown, Check, Pencil } from 'lucide-react';
-import { CylinderTimePicker, computeIntervalTimes, computeWeekdaySchedule } from '../common/CylinderTimePicker';
+import { CylinderTimePicker, computeIntervalTimes, computeIntervalTimesFromClock, computeWeekdaySchedule } from '../common/CylinderTimePicker';
 import { WheelPicker, WheelPickerItem } from '../common/WheelPicker';
 
 interface AddMedicationWizardProps {
@@ -128,9 +128,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
 
   const mlItems: WheelPickerItem[] = [5, 10, 15, 20].map(v => ({
     value: v,
-    label: toPersianNumbers(v),
-    unit: 'میلی‌لیتر(cc)',
-    sublabel: spoonLabel(v)
+    label: toPersianNumbers(v)
   }));
 
   const addSelectedTime = (timeStr: string) => {
@@ -172,9 +170,12 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
       ? `${toPersianNumbers(mlValue)} میلی‌لیتر(cc) - ${spoonLabel(mlValue)}`
       : `${toPersianNumbers(countValue)} عدد`;
 
-    // Derive the actual clock times / weekdays to store from the selected repeat pattern
+    // Derive the actual clock times / weekdays to store from the selected repeat pattern.
+    // If "schedule starts now" was pressed, anchor the interval grid to that exact moment.
     const computedTimes = frequency === 'هر چند ساعت'
-      ? computeIntervalTimes(intervalHours)
+      ? (scheduleStartAt
+          ? computeIntervalTimesFromClock(intervalHours, new Date(scheduleStartAt).getHours(), new Date(scheduleStartAt).getMinutes())
+          : computeIntervalTimes(intervalHours))
       : selectedTimes;
 
     const computedSelectedDays = frequency === 'روزهای هفته'
@@ -333,12 +334,27 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                 </button>
               </div>
 
-              {/* Rotating cylinder dose picker */}
-              <div className="bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-3 shadow-inner flex items-center justify-center">
-                {doseType === 'count' ? (
-                  <WheelPicker items={countItems} value={countValue} onChange={setCountValue} loop={false} />
-                ) : (
-                  <WheelPicker items={mlItems} value={mlValue} onChange={setMlValue} loop={false} />
+              {/* Rotating cylinder dose picker — the number rolls freely; the unit/description
+                  lives as a title above and a caption below, never squeezed inside the wheel row */}
+              <div className="bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-3 shadow-inner">
+                <p className="text-center text-sm font-black text-slate-700 dark:text-slate-200 mb-1">
+                  {doseType === 'count' ? (
+                    <>مقدار: <span className="text-teal-600 dark:text-teal-400">{toPersianNumbers(countValue)}</span> عدد</>
+                  ) : (
+                    <>مقدار: <span className="text-teal-600 dark:text-teal-400">{toPersianNumbers(mlValue)}</span> میلی‌لیتر (cc)</>
+                  )}
+                </p>
+                <div className="flex items-center justify-center">
+                  {doseType === 'count' ? (
+                    <WheelPicker items={countItems} value={countValue} onChange={setCountValue} loop={false} />
+                  ) : (
+                    <WheelPicker items={mlItems} value={mlValue} onChange={setMlValue} loop={false} />
+                  )}
+                </div>
+                {doseType === 'ml' && (
+                  <p className="text-center text-xs font-bold text-slate-500 dark:text-slate-400 mt-1">
+                    تقریباً {spoonLabel(mlValue)}
+                  </p>
                 )}
               </div>
             </div>
@@ -402,6 +418,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                 onChangeIntervalHours={setIntervalHours}
                 intervalDays={intervalDays}
                 onChangeIntervalDays={setIntervalDays}
+                scheduleStartAt={scheduleStartAt}
               />
 
               {timeError && (
@@ -471,53 +488,25 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
               </div>
             </div>
 
-            {/* STEP 4: Inventory Alert Threshold */}
-            <div className="bg-slate-50 dark:bg-slate-800/80 p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 space-y-3">
+            {/* STEP 4: Stock count — a single field, kept simple */}
+            <div className="bg-slate-50 dark:bg-slate-800/80 p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 space-y-2">
               <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                 <Package className="w-4 h-4 text-amber-500" />
-                <span>۵. مدیریت موجودی و هشدار اتمام:</span>
+                <span>۵. تعداد موجودی:</span>
               </h4>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">تعداد موجودی فعلی:</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={remainingCount}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      setRemainingCount(v);
-                      // Keep the "X از Y" total at least as large as what's remaining,
-                      // without overwriting a larger total the user already set.
-                      setTotalCount(prev => Math.max(prev, v));
-                    }}
-                    className="w-full px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-center"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">تعداد کل بسته/نسخه:</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={totalCount}
-                    onChange={(e) => setTotalCount(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-center"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-500 mb-1">هشدار وقتی رسید به:</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={alertThreshold}
-                    onChange={(e) => setAlertThreshold(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-center text-rose-600"
-                  />
-                </div>
-                <div className="col-span-2 sm:col-span-1 flex items-center justify-center">
-                  <span className="text-[11px] text-slate-400 italic">هنگام اتمام دارو، نوتیفیکیشن صادر می‌شود</span>
-                </div>
-              </div>
+              <input
+                type="number"
+                min={0}
+                value={remainingCount}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setRemainingCount(v);
+                  // Total tracks along with the remaining count — not shown to the
+                  // user separately anymore, just kept consistent internally.
+                  setTotalCount(prev => Math.max(prev, v));
+                }}
+                className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-sm font-bold text-center"
+              />
             </div>
 
             {/* Optional instructions / Notes */}

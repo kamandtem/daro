@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Clock } from 'lucide-react';
 import { toPersianNumbers, toEnglishNumbers, PERSIAN_WEEKDAYS } from '../../utils/persian';
 import { WheelPicker, WheelPickerItem, WHEEL_ITEM_HEIGHT } from './WheelPicker';
@@ -13,6 +13,9 @@ interface CylinderTimePickerProps {
   onChangeIntervalHours: (v: number) => void;
   intervalDays: number;
   onChangeIntervalDays: (v: number) => void;
+  /** ISO datetime — set (and changed) each time the user presses "schedule starts now".
+   *  When present, all computed/added turns update instantly to start from that moment. */
+  scheduleStartAt?: string;
 }
 
 // Computes the clock times an "every N hours" schedule lands on, e.g. 8 -> ["۸:۰۰","۱۶:۰۰","۲۴:۰۰"]
@@ -25,6 +28,24 @@ export const computeIntervalTimes = (intervalHours: number): string[] => {
     const mm = Math.round((h - hh) * 60);
     times.push(`${toPersianNumbers(hh)}:${toPersianNumbers(mm.toString().padStart(2, '0'))}`);
     h += intervalHours;
+  }
+  return times;
+};
+
+// Same as computeIntervalTimes, but anchored to a specific clock time instead of
+// starting the grid at midnight — used when the user presses "schedule starts now"
+// so every computed turn shifts to begin from that exact moment.
+export const computeIntervalTimesFromClock = (intervalHours: number, startHour: number, startMinute: number): string[] => {
+  if (!intervalHours || intervalHours <= 0) return [];
+  const stepMin = intervalHours * 60;
+  const startTotal = startHour * 60 + startMinute;
+  const count = Math.max(1, Math.round((24 * 60) / stepMin));
+  const times: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const total = Math.round(startTotal + i * stepMin) % (24 * 60);
+    const hh = Math.floor(total / 60);
+    const mm = Math.round(total % 60);
+    times.push(`${toPersianNumbers(hh.toString().padStart(2, '0'))}:${toPersianNumbers(mm.toString().padStart(2, '0'))}`);
   }
   return times;
 };
@@ -64,15 +85,13 @@ const intervalHourItems: WheelPickerItem[] = Array.from({ length: 24 }, (_, i) =
   const isWhole = Number.isInteger(v);
   return {
     value: v,
-    label: isWhole ? toPersianNumbers(v) : toPersianNumbers(v.toFixed(1)),
-    unit: 'ساعت'
+    label: isWhole ? toPersianNumbers(v) : toPersianNumbers(v.toFixed(1))
   };
 });
 
 const intervalDayItems: WheelPickerItem[] = [1, 2, 3].map(v => ({
   value: v,
-  label: toPersianNumbers(v),
-  unit: 'روز'
+  label: toPersianNumbers(v)
 }));
 
 const AddedTurnsRow: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -102,14 +121,29 @@ const ClockWheelRow: React.FC<{ hour: number; minute: number; onChangeHour: (v: 
   onChangeHour,
   onChangeMinute
 }) => (
-  <div className="relative mx-auto max-w-xs flex items-center justify-center select-none dir-ltr" style={{ direction: 'ltr' }}>
+  <div
+    className="relative mx-auto max-w-xs flex items-center justify-center select-none dir-ltr bg-slate-900 rounded-3xl px-3 py-2"
+    style={{ direction: 'ltr' }}
+  >
     <div
-      className="absolute inset-x-2 top-1/2 rounded-2xl bg-slate-200/70 dark:bg-slate-700/80 pointer-events-none z-0 shadow-sm border border-slate-300/40 dark:border-slate-600/40"
+      className="absolute inset-x-3 top-1/2 rounded-2xl bg-transparent pointer-events-none z-0 border-2 border-indigo-500"
       style={{ height: WHEEL_ITEM_HEIGHT, marginTop: -WHEEL_ITEM_HEIGHT / 2 }}
     />
     <div className="grid grid-cols-2 w-full relative z-10 text-center font-bold">
-      <WheelPicker items={hourItems} value={hour} onChange={onChangeHour} />
-      <WheelPicker items={minuteItems} value={minute} onChange={onChangeMinute} />
+      <WheelPicker
+        items={hourItems}
+        value={hour}
+        onChange={onChangeHour}
+        accentClassName="text-white"
+        valueClassName="text-white"
+      />
+      <WheelPicker
+        items={minuteItems}
+        value={minute}
+        onChange={onChangeMinute}
+        accentClassName="text-white"
+        valueClassName="text-white"
+      />
     </div>
   </div>
 );
@@ -122,7 +156,8 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
   intervalHours,
   onChangeIntervalHours,
   intervalDays,
-  onChangeIntervalDays
+  onChangeIntervalDays,
+  scheduleStartAt
 }) => {
   const parseTime = (t?: string) => {
     if (!t) return null;
@@ -139,14 +174,36 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
     onAddTime(timeStr);
   };
 
+  // "Schedule starts now" was pressed — jump the clock wheel to this exact moment and,
+  // for the daily / specific-weekday modes, add it right away so the added turns update instantly.
+  const lastAppliedStart = React.useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!scheduleStartAt || scheduleStartAt === lastAppliedStart.current) return;
+    lastAppliedStart.current = scheduleStartAt;
+    const d = new Date(scheduleStartAt);
+    const h = d.getHours();
+    const m = d.getMinutes();
+    setHour(h);
+    setMinute(m);
+    if (frequency !== 'هر چند ساعت') {
+      const timeStr = `${toPersianNumbers(h.toString().padStart(2, '0'))}:${toPersianNumbers(m.toString().padStart(2, '0'))}`;
+      onAddTime(timeStr);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scheduleStartAt]);
+
   // Mode: every N hours
   if (frequency === 'هر چند ساعت') {
-    const preview = computeIntervalTimes(intervalHours);
+    const preview = scheduleStartAt
+      ? computeIntervalTimesFromClock(intervalHours, new Date(scheduleStartAt).getHours(), new Date(scheduleStartAt).getMinutes())
+      : computeIntervalTimes(intervalHours);
+    const isWhole = Number.isInteger(intervalHours);
     return (
       <div className="bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-4 shadow-inner">
-        <div className="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 text-xs font-bold mb-1">
-          <span>هر</span>
-        </div>
+        {/* Free-standing title — not squeezed inside the wheel's fixed-height row */}
+        <p className="text-center text-sm font-black text-slate-700 dark:text-slate-200 mb-2">
+          هر <span className="text-teal-600 dark:text-teal-400">{toPersianNumbers(isWhole ? intervalHours : intervalHours.toFixed(1))}</span> ساعت
+        </p>
         <div className="flex items-center justify-center">
           <WheelPicker items={intervalHourItems} value={intervalHours} onChange={onChangeIntervalHours} loop />
         </div>
@@ -167,11 +224,13 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
 
     return (
       <div className="bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-4 shadow-inner">
-        <div className="flex items-center justify-center gap-2 text-slate-500 dark:text-slate-400 text-xs font-bold mb-1">
-          <span>هر</span>
-        </div>
+        {/* Free-standing title above a small, compact day-count wheel — only one
+            faded/blurred neighbor shows above and below so it stays lightweight */}
+        <p className="text-center text-sm font-black text-slate-700 dark:text-slate-200 mb-2">
+          هر <span className="text-teal-600 dark:text-teal-400">{toPersianNumbers(intervalDays)}</span> روز
+        </p>
         <div className="flex items-center justify-center">
-          <WheelPicker items={intervalDayItems} value={intervalDays} onChange={onChangeIntervalDays} loop={false} />
+          <WheelPicker items={intervalDayItems} value={intervalDays} onChange={onChangeIntervalDays} loop={false} compact />
         </div>
 
         <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2">

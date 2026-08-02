@@ -38,6 +38,7 @@ export interface DoseLog {
   status: DoseStatus;
   date: string; // YYYY-MM-DD
   familyMemberId: string;
+  snoozeUntil?: string; // ISO datetime — when a 'snoozed' dose should reappear on the home stack
 }
 
 export interface FamilyMember {

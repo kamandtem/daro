@@ -15,11 +15,16 @@ interface WheelPickerProps {
   loop?: boolean;
   disabled?: boolean;
   accentClassName?: string;
+  /** Compact mode: only 1 neighbor above/below (instead of 2) and a smaller footprint —
+   *  used for fields like "every N days" that shouldn't take up much space. */
+  compact?: boolean;
+  /** Color class for the big centered value — override when the wheel sits on a fixed dark background. */
+  valueClassName?: string;
 }
 
 export const WHEEL_ITEM_HEIGHT = 52;
 const ITEM_HEIGHT = WHEEL_ITEM_HEIGHT;
-const VISIBLE_RADIUS = 2; // items rendered above/below the centered one
+const COMPACT_ITEM_HEIGHT = 38;
 
 // Small haptic "tick" each time the value advances by one step — mirrors the
 // tiny buzz of a physical keyboard/keypad so the roller feels responsive.
@@ -39,8 +44,13 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
   onChange,
   loop = true,
   disabled = false,
-  accentClassName = 'text-teal-600 dark:text-teal-400'
+  accentClassName = 'text-teal-600 dark:text-teal-400',
+  compact = false,
+  valueClassName = 'text-slate-800 dark:text-white'
 }) => {
+  const ITEM_H = compact ? COMPACT_ITEM_HEIGHT : ITEM_HEIGHT;
+  const VISIBLE_RADIUS = compact ? 1 : 2; // items rendered above/below the centered one
+
   const findIndex = (v: number) => {
     const i = items.findIndex(it => it.value === v);
     return i === -1 ? 0 : i;
@@ -93,11 +103,11 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
     // Commit one step every time the drag crosses a full item's height, while
     // keeping the leftover offset small so the wheel keeps gliding smoothly
     // under the finger instead of jumping.
-    while (Math.abs(offset) >= ITEM_HEIGHT) {
+    while (Math.abs(offset) >= ITEM_H) {
       const dir = offset > 0 ? -1 : 1; // dragging down reveals the previous item
       const moved = commitDelta(dir);
       if (!moved) break; // reached the end of a non-looping list
-      dragState.current.lastCommittedY += dir === -1 ? ITEM_HEIGHT : -ITEM_HEIGHT;
+      dragState.current.lastCommittedY += dir === -1 ? ITEM_H : -ITEM_H;
       offset = e.clientY - dragState.current.lastCommittedY;
     }
     setDragY(offset);
@@ -124,8 +134,8 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
       </button>
 
       <div
-        className="relative w-full max-w-[10.5rem] overflow-hidden touch-none cursor-grab active:cursor-grabbing"
-        style={{ height: ITEM_HEIGHT * (VISIBLE_RADIUS * 2 + 1) }}
+        className={`relative overflow-hidden touch-none cursor-grab active:cursor-grabbing ${compact ? 'w-full max-w-[4.5rem]' : 'w-full max-w-[10.5rem]'}`}
+        style={{ height: ITEM_H * (VISIBLE_RADIUS * 2 + 1) }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -134,7 +144,7 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
       >
         <div
           className="absolute inset-x-0 top-1/2 rounded-2xl bg-slate-100/80 dark:bg-slate-700/60 border border-slate-200/70 dark:border-slate-600/50 pointer-events-none z-0"
-          style={{ height: ITEM_HEIGHT, marginTop: -ITEM_HEIGHT / 2 }}
+          style={{ height: ITEM_H, marginTop: -ITEM_H / 2 }}
         />
         {offsets.map(off => {
           const rawIndex = index + off;
@@ -145,38 +155,42 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
           const dist = Math.min(Math.abs(off), 2);
           const opacity = isCenter ? 1 : dist === 1 ? 0.5 : 0.22;
           const scale = isCenter ? 1 : dist === 1 ? 0.82 : 0.68;
+          // Distant rows get progressively blurred, like a shallow depth-of-field —
+          // matches the reference picker where far numbers fade and blur out.
+          const blurPx = isCenter ? 0 : dist === 1 ? 0.6 : 1.6;
 
           return (
             <div
               key={item.value}
               className="absolute inset-x-1 top-1/2 flex flex-col items-center justify-center px-1 z-10"
               style={{
-                minHeight: ITEM_HEIGHT,
-                marginTop: -ITEM_HEIGHT / 2,
-                transform: `translateY(${off * ITEM_HEIGHT + dragY}px) scale(${scale})`,
+                minHeight: ITEM_H,
+                marginTop: -ITEM_H / 2,
+                transform: `translateY(${off * ITEM_H + dragY}px) scale(${scale})`,
                 opacity,
+                filter: blurPx ? `blur(${blurPx}px)` : undefined,
                 transition: isDragging
                   ? 'none'
-                  : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out',
+                  : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out, filter 220ms ease-out',
                 willChange: 'transform'
               }}
             >
               {isCenter ? (
                 <>
-                  <span className="font-black text-slate-800 dark:text-white text-2xl leading-tight whitespace-nowrap">
+                  <span className={`font-black leading-tight whitespace-nowrap ${valueClassName} ${compact ? 'text-lg' : 'text-2xl'}`}>
                     {item.label}
                   </span>
-                  {item.unit && (
+                  {item.unit && !compact && (
                     <span className="font-bold text-[11px] text-slate-400 dark:text-slate-500 leading-tight whitespace-nowrap mt-0.5">
                       {item.unit}
                     </span>
                   )}
-                  {item.sublabel && (
+                  {item.sublabel && !compact && (
                     <span className={`text-[11px] font-bold leading-tight whitespace-nowrap mt-0.5 ${accentClassName}`}>{item.sublabel}</span>
                   )}
                 </>
               ) : (
-                <span className="font-bold text-slate-400 dark:text-slate-500 text-base leading-tight whitespace-nowrap">
+                <span className={`font-bold text-slate-400 dark:text-slate-500 leading-tight whitespace-nowrap ${compact ? 'text-sm' : 'text-base'}`}>
                   {item.label}
                 </span>
               )}

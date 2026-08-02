@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Medication, DoseLog, DoseStatus } from '../../types';
 import { toPersianNumbers } from '../../utils/persian';
 import { Check, Clock, AlertTriangle, Pill, CheckCircle2 } from 'lucide-react';
@@ -7,6 +7,12 @@ interface StackedCardsProps {
   medications: Medication[];
   logs: DoseLog[];
   onUpdateStatus: (medId: string, status: DoseStatus) => void;
+  /** Set when the user tapped "نوبت بعدی" from a reminder notification — pulls that
+   *  medication's card to the very front of the stack. */
+  priorityMedId?: string | null;
+  /** Called once the priority med has been applied, so it doesn't keep forcing itself
+   *  to the front on every future render. */
+  onConsumePriority?: () => void;
 }
 
 const formEmoji = (form: Medication['form']) =>
@@ -15,9 +21,27 @@ const formEmoji = (form: Medication['form']) =>
 export const StackedCards: React.FC<StackedCardsProps> = ({
   medications,
   logs,
-  onUpdateStatus
+  onUpdateStatus,
+  priorityMedId,
+  onConsumePriority
 }) => {
-  // We filter pending medications for today
+  // Ticks every few seconds purely to re-check whether any 5-minute snooze has
+  // expired, so a snoozed card comes back on its own without needing a reload.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 4000);
+    return () => clearInterval(id);
+  }, []);
+
+  const isCurrentlySnoozed = (m: Medication) => {
+    const log = logs.find(l => l.medId === m.id);
+    if (log?.status === 'snoozed' && log.snoozeUntil) {
+      return new Date(log.snoozeUntil).getTime() > nowTick;
+    }
+    return false;
+  };
+
+  // We filter pending medications for today (not yet taken)
   const pendingMeds = medications.filter(m => {
     const log = logs.find(l => l.medId === m.id);
     return !log || log.status === 'pending' || log.status === 'snoozed';
@@ -26,18 +50,39 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
   const completedCount = medications.length - pendingMeds.length;
   const totalCount = medications.length;
 
-  // Medications already taken today — rendered as the small, blurred cards on the right
+  // Medications already taken today — rendered as the small, faded cards below
   const takenMeds = medications.filter(m => {
     const log = logs.find(l => l.medId === m.id);
     return log?.status === 'taken';
   });
 
-  const [currentIndex, setCurrentIndex] = useState(0);
+  // Doses that are due right now come first; ones still within their 5-minute
+  // snooze window are pushed behind (they'll still show in the upcoming stack).
+  const dueMeds = pendingMeds.filter(m => !isCurrentlySnoozed(m));
+  const laterMeds = pendingMeds.filter(m => isCurrentlySnoozed(m));
+  let orderedPending = [...dueMeds, ...laterMeds];
+
+  // A reminder notification was tapped — bring that exact medication to the front.
+  if (priorityMedId) {
+    const idx = orderedPending.findIndex(m => m.id === priorityMedId);
+    if (idx > 0) {
+      const [pm] = orderedPending.splice(idx, 1);
+      orderedPending.unshift(pm);
+    }
+  }
+
+  useEffect(() => {
+    if (priorityMedId) {
+      onConsumePriority?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [priorityMedId]);
+
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [startX, setStartX] = useState(0);
+  const [startY, setStartY] = useState(0);
 
-  const activeMed = pendingMeds[currentIndex] || pendingMeds[0];
+  const activeMed = orderedPending[0];
 
   const handleAction = (status: 'taken' | 'snoozed') => {
     if (!activeMed) return;
@@ -47,27 +92,27 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
     setDragOffset(0);
   };
 
-  // Drag and swipe gestures for native Card Stack feel
+  // Drag and swipe gestures — vertical only: push UP for "مصرف شد", push DOWN for "بعداً"
   const handleTouchStart = (e: React.TouchEvent | React.MouseEvent) => {
     setIsDragging(true);
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    setStartX(clientX);
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    setStartY(clientY);
   };
 
   const handleTouchMove = (e: React.TouchEvent | React.MouseEvent) => {
     if (!isDragging) return;
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    setDragOffset(clientX - startX);
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    setDragOffset(clientY - startY);
   };
 
   const handleTouchEnd = () => {
     if (!isDragging) return;
     setIsDragging(false);
-    if (dragOffset > 110) {
-      // Swiped right -> Taken
+    if (dragOffset < -110) {
+      // Swiped up -> Taken
       handleAction('taken');
-    } else if (dragOffset < -110) {
-      // Swiped left -> Snoozed (بعداً)
+    } else if (dragOffset > 110) {
+      // Swiped down -> Snoozed (بعداً)
       handleAction('snoozed');
     }
     setDragOffset(0);
@@ -107,14 +152,14 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
 
       {/* STACKED CARDS CONTAINER — true "deck" stack: cards sit directly behind one another,
           peeking out above (upcoming) and below (taken), like a pile viewed head-on */}
-      <div className="relative w-full max-w-md h-[430px] sm:h-[470px] flex items-center justify-center my-2 sm:my-4 overflow-visible">
+      <div className="relative w-full max-w-md h-[480px] sm:h-[520px] flex items-center justify-center my-2 sm:my-4 overflow-visible">
 
         {/* UPCOMING (next-turn) mini cards — stacked BEHIND the front card, peeking above it */}
-        {pendingMeds.slice(1, 4).map((med, idx) => {
+        {orderedPending.slice(1, 4).map((med, idx) => {
           const i = idx + 1; // 1, 2, 3 — distance from center (closest first)
           const scale = 1 - i * 0.055;
           const widthPct = 100 - i * 7; // slightly narrower with each layer
-          const offsetPx = i * 20; // tight peek so the layer behind is still clearly a stacked card
+          const offsetPx = i * 34; // clear peek so the gap between stacked layers is obvious
           const opacity = Math.max(0.55, 1 - i * 0.16);
           const zIndex = 39 - i;
 
@@ -147,7 +192,7 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
           const i = idx + 1; // 1, 2, 3
           const scale = 1 - i * 0.055;
           const widthPct = 100 - i * 7;
-          const offsetPx = i * 20;
+          const offsetPx = i * 34;
           const opacity = Math.max(0.55, 0.85 - i * 0.14);
           const zIndex = 39 - i;
 
@@ -184,7 +229,7 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
           <div
             className="absolute w-full px-2 z-40 cursor-grab active:cursor-grabbing transition-transform duration-150"
             style={{
-              transform: `translateX(${dragOffset}px) rotate(${dragOffset * 0.05}deg)`,
+              transform: `translateY(${dragOffset}px) scale(${1 - Math.min(Math.abs(dragOffset), 200) / 2000})`,
               opacity: Math.max(0.4, 1 - Math.abs(dragOffset) / 400)
             }}
             onMouseDown={handleTouchStart}
@@ -197,9 +242,9 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
           >
             <div
               className={`relative w-full h-[380px] sm:h-[410px] rounded-[40px] backdrop-blur-2xl border p-6 sm:p-7 flex flex-col justify-between overflow-hidden transition-colors duration-200 ${
-                dragOffset > 50
+                dragOffset < -50
                   ? 'bg-gradient-to-br from-emerald-300/40 via-teal-200/35 to-emerald-100/40 dark:from-emerald-600/25 dark:via-emerald-700/20 dark:to-emerald-800/20 border-emerald-300/60 dark:border-emerald-700/40'
-                  : dragOffset < -50
+                  : dragOffset > 50
                   ? 'bg-gradient-to-br from-amber-200/40 via-orange-100/30 to-amber-100/40 dark:from-amber-700/25 dark:via-amber-800/20 dark:to-amber-900/20 border-amber-300/60 dark:border-amber-700/40'
                   : 'bg-gradient-to-br from-teal-200/40 via-emerald-100/35 to-cyan-100/40 dark:from-teal-800/25 dark:via-emerald-900/20 dark:to-slate-800/40 border-white/70 dark:border-white/10'
               }`}
@@ -221,7 +266,7 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
                     )}
                     <div className="min-w-0">
                       <span className="text-[11px] font-bold text-teal-700 dark:text-teal-300 uppercase tracking-wider block">
-                        نوبت فعلی (نوبت {toPersianNumbers(currentIndex + 1)})
+                        نوبت فعلی
                       </span>
                       <h3 className="font-black text-slate-900 dark:text-white leading-tight truncate text-lg sm:text-xl">
                         {activeMed.name}

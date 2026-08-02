@@ -19,6 +19,8 @@ const FONT_SIZE_CLASS: Record<FontSize, string> = {
   large: 'text-lg'
 };
 
+const SNOOZE_MS = 5 * 60 * 1000; // "بعداً" reminds again in 5 minutes
+
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [showAddWizard, setShowAddWizard] = useState(false);
@@ -26,6 +28,62 @@ export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  // Set when a snooze reminder (or its notification) wants a specific medication's
+  // card pulled to the front of the home stack.
+  const [priorityMedId, setPriorityMedId] = useState<string | null>(null);
+  const snoozeTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  // Ask for notification permission early so the 5-minute "بعداً" reminder can
+  // actually alert the user even if they've navigated away from the app.
+  useEffect(() => {
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+    } catch (e) {
+      console.warn('Notification permission request failed:', e);
+    }
+  }, []);
+
+  // Bring the user back to the home tab with this medication's card in front —
+  // used both by the in-app "later" flow and by tapping the reminder notification.
+  const openReminderForMed = useCallback((medId: string) => {
+    setState(prev => ({ ...prev, currentTab: 'today' }));
+    setPriorityMedId(medId);
+  }, []);
+
+  const scheduleSnoozeReminder = useCallback((med: Medication) => {
+    if (snoozeTimers.current[med.id]) {
+      clearTimeout(snoozeTimers.current[med.id]);
+    }
+    snoozeTimers.current[med.id] = setTimeout(() => {
+      delete snoozeTimers.current[med.id];
+      const body = `وقت مصرف ${med.name} فرا رسیده — نوبت بعدی`;
+      try {
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          const n = new Notification('یادآور داروتو', { body, tag: `daroto-${med.id}` });
+          n.onclick = () => {
+            window.focus?.();
+            openReminderForMed(med.id);
+            n.close();
+          };
+          return;
+        }
+      } catch (e) {
+        console.warn('Unable to show reminder notification:', e);
+      }
+      // No notification permission/support — still bring the card back to the front
+      // so the user sees it as soon as they're back in the app.
+      openReminderForMed(med.id);
+    }, SNOOZE_MS);
+  }, [openReminderForMed]);
+
+  // Clear any pending snooze timers on unmount
+  useEffect(() => {
+    return () => {
+      Object.values(snoozeTimers.current).forEach(clearTimeout);
+    };
+  }, []);
 
   // Keep the latest UI/nav state in a ref so the native back-button
   // listener (registered once) always sees fresh values.
@@ -100,7 +158,8 @@ export default function App() {
       actualTime: new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
       status,
       date: new Date().toISOString().split('T')[0],
-      familyMemberId: 'me'
+      familyMemberId: 'me',
+      ...(status === 'snoozed' ? { snoozeUntil: new Date(Date.now() + SNOOZE_MS).toISOString() } : {})
     };
 
     let updatedMeds = state.medications;
@@ -115,6 +174,10 @@ export default function App() {
       medications: updatedMeds,
       doseLogs: [newLog, ...prev.doseLogs]
     }));
+
+    if (status === 'snoozed') {
+      scheduleSnoozeReminder(med);
+    }
   };
 
   const handleToggleMedActive = (medId: string) => {
@@ -307,6 +370,8 @@ export default function App() {
             medications={profileMeds.filter(m => m.isActive)}
             logs={profileLogs}
             onUpdateStatus={handleUpdateDoseStatus}
+            priorityMedId={priorityMedId}
+            onConsumePriority={() => setPriorityMedId(null)}
           />
         )}
 
