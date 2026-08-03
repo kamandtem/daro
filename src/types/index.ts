@@ -2,7 +2,7 @@ export type MedicationForm = 'قرص' | 'شربت' | 'آمپول' | 'قطره' |
 
 export type TimeOfDay = 'صبح' | 'ظهر' | 'شب' | 'زمان دلخواه';
 
-export type FrequencyType = 'هر روز' | 'هر چند ساعت' | 'روزهای هفته';
+export type FrequencyType = 'هر روز' | 'هر چند ساعت' | 'روزهای هفته' | 'ماهانه';
 
 export type DoseStatus = 'taken' | 'skipped' | 'pending' | 'snoozed';
 
@@ -15,6 +15,7 @@ export interface Medication {
   frequency: FrequencyType;
   customIntervalHours?: number;
   selectedDays?: string[]; // e.g. ["شنبه", "دوشنبه", "چهارشنبه"]
+  monthDay?: number; // 1-31 — used when frequency is 'ماهانه' (day of month to take the medication)
   remainingCount: number;
   totalCount: number;
   alertThreshold: number;
@@ -90,6 +91,8 @@ export interface AppState {
   isDarkMode: boolean;
   hasSeenOnboarding: boolean;
   hasSeenSplash: boolean;
+  hasSeenCardGestureTutorial: boolean;
+  hasSeenInteractionsDisclaimer: boolean;
   userName: string;
   userAvatarUrl?: string;
   fontSize: FontSize;

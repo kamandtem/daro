@@ -11,16 +11,13 @@ import {
   Sparkles
 } from 'lucide-react';
 import {
-  DRUGS,
   DrugInfo,
   searchDrugs,
   getInteractionsForDrug,
   DrugInteractionResult,
   DRUG_DRUG_INTERACTIONS,
   DRUG_FOOD_INTERACTIONS,
-  getDrugById,
-  TOTAL_INTERACTIONS_COUNT,
-  DANGER_INTERACTIONS_COUNT
+  getDrugById
 } from '../../data/interactionsData';
 import { toPersianNumbers } from '../../utils/persian';
 
@@ -99,7 +96,18 @@ export const ResultRow: React.FC<ResultRowProps> = ({ result }) => {
   );
 };
 
-export const InteractionsView: React.FC = () => {
+export interface InteractionsViewProps {
+  /** True until the user has dismissed the disclaimer popup for the very first time
+   *  they open this section. */
+  showDisclaimerPopup?: boolean;
+  /** Called when the user dismisses the one-time disclaimer popup. */
+  onDismissDisclaimerPopup?: () => void;
+}
+
+export const InteractionsView: React.FC<InteractionsViewProps> = ({
+  showDisclaimerPopup,
+  onDismissDisclaimerPopup
+}) => {
   const [query, setQuery] = useState('');
   const [selectedDrug, setSelectedDrug] = useState<DrugInfo | null>(null);
 
@@ -139,14 +147,6 @@ export const InteractionsView: React.FC = () => {
             یک دارو را انتخاب کنید تا داروها، غذاها و نوشیدنی‌هایی که نباید همراه آن مصرف شوند نمایش داده شود
           </p>
         </div>
-      </div>
-
-      {/* Disclaimer */}
-      <div className="flex items-start gap-2.5 bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 rounded-2xl p-3.5">
-        <Info className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
-        <p className="text-[11.5px] text-sky-800 dark:text-sky-200 leading-5 font-medium">
-          این بخش فقط جنبه آموزشی و اطلاع‌رسانی دارد، شامل همه تداخلات ممکن نیست و جایگزین مشاوره با پزشک یا داروساز نمی‌شود. پیش از هرگونه تغییر در مصرف دارو حتماً با پزشک خود مشورت کنید.
-        </p>
       </div>
 
       {/* Search Box */}
@@ -190,6 +190,14 @@ export const InteractionsView: React.FC = () => {
           {/* Selected drug card */}
           <div className="bg-gradient-to-tr from-teal-600 via-emerald-600 to-cyan-600 rounded-[28px] p-5 text-white shadow-xl shadow-teal-500/20 relative overflow-hidden">
             <div className="absolute top-0 left-0 w-40 h-40 bg-white/10 rounded-full blur-3xl pointer-events-none" />
+            <button
+              type="button"
+              onClick={handleClear}
+              title="بستن و انتخاب داروی دیگر"
+              className="absolute top-3 left-3 z-10 p-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
             <div className="relative z-10 flex items-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
                 <Pill className="w-6 h-6" />
@@ -256,29 +264,40 @@ export const InteractionsView: React.FC = () => {
             </div>
           </div>
 
-          {/* Stats hero */}
-          <div className="bg-gradient-to-tr from-slate-800 via-slate-900 to-rose-950 rounded-[28px] p-5 text-white shadow-xl relative overflow-hidden">
-            <div className="absolute bottom-0 left-0 w-40 h-40 bg-rose-500/20 rounded-full blur-3xl pointer-events-none" />
-            <div className="relative z-10 flex items-center justify-around text-center">
-              <div>
-                <p className="text-2xl font-black">{toPersianNumbers(TOTAL_INTERACTIONS_COUNT)}</p>
-                <p className="text-[10px] text-slate-300 font-medium mt-0.5">تداخل ثبت‌شده</p>
-              </div>
-              <div className="w-px h-8 bg-white/15" />
-              <div>
-                <p className="text-2xl font-black text-rose-400">{toPersianNumbers(DANGER_INTERACTIONS_COUNT)}</p>
-                <p className="text-[10px] text-slate-300 font-medium mt-0.5">مورد خطرناک</p>
-              </div>
-              <div className="w-px h-8 bg-white/15" />
-              <div>
-                <p className="text-2xl font-black">{toPersianNumbers(DRUGS.length)}</p>
-                <p className="text-[10px] text-slate-300 font-medium mt-0.5">داروی پوشش داده‌شده</p>
-              </div>
-            </div>
-          </div>
-
           {/* Browse all - collapsible sections */}
           <BrowseAllSection />
+        </div>
+      )}
+
+      {/* Disclaimer — moved to the bottom of the page, below the caution/precaution
+          sections above (whether from a selected drug's results or the browse-all list). */}
+      <div className="flex items-start gap-2.5 bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 rounded-2xl p-3.5">
+        <Info className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
+        <p className="text-[11.5px] text-sky-800 dark:text-sky-200 leading-5 font-medium">
+          این بخش فقط جنبه آموزشی و اطلاع‌رسانی دارد، شامل همه تداخلات ممکن نیست و جایگزین مشاوره با پزشک یا داروساز نمی‌شود. پیش از هرگونه تغییر در مصرف دارو حتماً با پزشک خود مشورت کنید.
+        </p>
+      </div>
+
+      {/* One-time popup — shown only the very first time the user opens this section. */}
+      {showDisclaimerPopup && (
+        <div className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-900 rounded-[32px] shadow-2xl w-full max-w-sm p-6 text-center border border-white/60 dark:border-slate-800">
+            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-sky-50 dark:bg-sky-950/40 text-sky-500 flex items-center justify-center">
+              <Info className="w-7 h-7" />
+            </div>
+            <h3 className="font-black text-slate-800 dark:text-white text-lg mb-2">
+              نکته مهم
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 leading-6">
+              این بخش فقط جنبه آموزشی و اطلاع‌رسانی دارد، شامل همه تداخلات ممکن نیست و جایگزین مشاوره با پزشک یا داروساز نمی‌شود. پیش از هرگونه تغییر در مصرف دارو حتماً با پزشک خود مشورت کنید.
+            </p>
+            <button
+              onClick={onDismissDisclaimerPopup}
+              className="w-full py-3 rounded-2xl bg-gradient-to-r from-teal-500 to-emerald-500 text-white font-black shadow-lg shadow-emerald-500/30 hover:scale-[1.02] active:scale-95 transition-all"
+            >
+              متوجه شدم
+            </button>
+          </div>
         </div>
       )}
     </div>

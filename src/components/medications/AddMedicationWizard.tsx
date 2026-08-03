@@ -24,8 +24,9 @@ type DoseType = 'count' | 'ml' | 'ftu';
 // Per-form dose step options for the "count" dose type — each medication form counts
 // its dose differently: pills allow halves up to 3, drops/ampoules are whole numbers up to 3.
 const countStepsForForm = (form: MedicationForm): number[] => {
-  if (form === 'قرص') return [0.5, 1, 2, 3];
-  return [1, 2, 3]; // قطره، آمپول
+  if (form === 'قرص') return [0.25, 0.5, 1, 2, 3];
+  if (form === 'قطره') return Array.from({ length: 10 }, (_, i) => i + 1); // ۱ تا ۱۰ قطره
+  return [1, 2, 3]; // آمپول
 };
 
 const spoonLabel = (ml: number): string => {
@@ -46,8 +47,8 @@ const parseDoseForEdit = (
   const en = toEnglishNumbers(doseStr);
   const mlMatch = en.match(/(\d+(?:\.\d+)?)\s*(?:میلی‌لیتر|ml|cc)/i);
   if (mlMatch) {
-    const val = Math.round(Number(mlMatch[1]));
-    const options = [5, 10, 15, 20];
+    const val = Number(mlMatch[1]);
+    const options = [2.5, 5, 7.5, 10, 12.5, 15, 20];
     const nearest = options.reduce((a, b) => (Math.abs(b - val) < Math.abs(a - val) ? b : a));
     return { doseType: 'ml', countValue: 1, mlValue: nearest, ftuValue: 1 };
   }
@@ -93,6 +94,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
   // Repeat pattern fine-tuning (used by the "هر چند ساعت" / "روزهای هفته" schedule modes)
   const [intervalHours, setIntervalHours] = useState<number>(editMedication?.customIntervalHours ?? 8);
   const [intervalDays, setIntervalDays] = useState<number>(1);
+  const [monthDay, setMonthDay] = useState<number>(editMedication?.monthDay ?? 1);
 
   // Dose
   const [doseType, setDoseType] = useState<DoseType>(parsedDose?.doseType ?? 'count');
@@ -187,7 +189,8 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
   const frequencyOptions: { id: FrequencyType; label: string }[] = [
     { id: 'هر چند ساعت', label: 'هر چند ساعت' },
     { id: 'هر روز', label: 'هر روز' },
-    { id: 'روزهای هفته', label: 'روزهای خاص هفته' }
+    { id: 'روزهای هفته', label: 'روزهای خاص هفته' },
+    { id: 'ماهانه', label: 'ماهانه (روز مشخصی از ماه)' }
   ];
 
   const countItems: WheelPickerItem[] = countStepsForForm(form).map(v => ({
@@ -195,9 +198,9 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
     label: Number.isInteger(v) ? toPersianNumbers(v) : toPersianNumbers(v.toFixed(1))
   }));
 
-  const mlItems: WheelPickerItem[] = [5, 10, 15, 20].map(v => ({
+  const mlItems: WheelPickerItem[] = [2.5, 5, 7.5, 10, 12.5, 15, 20].map(v => ({
     value: v,
-    label: toPersianNumbers(v)
+    label: Number.isInteger(v) ? toPersianNumbers(v) : toPersianNumbers(v.toFixed(1))
   }));
 
   const ftuItems: WheelPickerItem[] = [1, 2, 3].map(v => ({
@@ -259,6 +262,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
       : undefined;
 
     const computedIntervalHours = frequency === 'هر چند ساعت' ? intervalHours : undefined;
+    const computedMonthDay = frequency === 'ماهانه' ? monthDay : undefined;
 
     if (isEditing && editMedication) {
       const updatedMed: Medication = {
@@ -270,6 +274,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
         frequency,
         customIntervalHours: computedIntervalHours,
         selectedDays: computedSelectedDays ?? editMedication.selectedDays,
+        monthDay: computedMonthDay,
         remainingCount: Number(remainingCount) || 0,
         totalCount: Number(totalCount) || 0,
         alertThreshold: Number(alertThreshold) || 5,
@@ -293,6 +298,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
       frequency,
       customIntervalHours: computedIntervalHours,
       selectedDays: computedSelectedDays,
+      monthDay: computedMonthDay,
       remainingCount: Number(remainingCount) || 30,
       totalCount: Number(totalCount) || 30,
       alertThreshold: Number(alertThreshold) || 5,
@@ -533,7 +539,9 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                   ? 'ساعت دقیق مصرف دارو'
                   : frequency === 'هر چند ساعت'
                     ? 'فاصلهٔ زمانی مصرف'
-                    : 'فاصلهٔ روزهای مصرف'}
+                    : frequency === 'ماهانه'
+                      ? 'روز مصرف در هر ماه'
+                      : 'فاصلهٔ روزهای مصرف'}
               </label>
 
               <CylinderTimePicker
@@ -545,6 +553,8 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                 onChangeIntervalHours={setIntervalHours}
                 intervalDays={intervalDays}
                 onChangeIntervalDays={setIntervalDays}
+                monthDay={monthDay}
+                onChangeMonthDay={setMonthDay}
                 scheduleStartAt={scheduleStartAt}
               />
 
@@ -554,24 +564,30 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                 </p>
               )}
 
-              <button
-                type="button"
-                onClick={() => setScheduleStartAt(new Date().toISOString())}
-                className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-bold border transition-all ${
-                  scheduleStartAt
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50'
-                }`}
-              >
-                {scheduleStartAt ? (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    زمان‌بندی از هم‌اکنون آغاز شد
-                  </>
-                ) : (
-                  'شروع زمان‌بندی از هم‌اکنون آغاز شود'
-                )}
-              </button>
+              {/* "شروع زمان‌بندی از هم‌اکنون" فقط برای الگوی «هر چند ساعت» معنا دارد؛ چون
+                  فقط در آن حالت محاسبهٔ نوبت‌ها به لحظهٔ شروع وابسته است. در حالت‌های دیگر
+                  (روز مشخص، هر چند روز، ماهانه) کاربر خودش ساعت دقیق را انتخاب می‌کند و
+                  همان ملاک است، پس این دکمه بی‌معناست. */}
+              {frequency === 'هر چند ساعت' && (
+                <button
+                  type="button"
+                  onClick={() => setScheduleStartAt(new Date().toISOString())}
+                  className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-bold border transition-all ${
+                    scheduleStartAt
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50'
+                  }`}
+                >
+                  {scheduleStartAt ? (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      زمان‌بندی از هم‌اکنون آغاز شد
+                    </>
+                  ) : (
+                    'شروع زمان‌بندی از هم‌اکنون آغاز شود'
+                  )}
+                </button>
+              )}
             </div>
 
             {/* STEP 3.5: Medication Photo Upload / Camera Capture */}

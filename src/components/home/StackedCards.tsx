@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Medication, DoseLog, DoseStatus } from '../../types';
 import { toPersianNumbers } from '../../utils/persian';
-import { Check, Clock, AlertTriangle, Pill, Droplet, Syringe, Pipette, Bandage, CheckCircle2 } from 'lucide-react';
+import { Check, Clock, AlertTriangle, Pill, Droplet, Syringe, Pipette, Bandage, CheckCircle2, ArrowUp, ArrowDown, ClipboardList, X } from 'lucide-react';
 
 interface StackedCardsProps {
   medications: Medication[];
@@ -13,6 +13,10 @@ interface StackedCardsProps {
   /** Called once the priority med has been applied, so it doesn't keep forcing itself
    *  to the front on every future render. */
   onConsumePriority?: () => void;
+  /** True until the user has dismissed the one-time swipe-gesture tutorial. */
+  showGestureTutorial?: boolean;
+  /** Called when the user dismisses the swipe-gesture tutorial overlay. */
+  onDismissGestureTutorial?: () => void;
 }
 
 // Same icon set used in the add-medication wizard's type picker / medications list,
@@ -28,12 +32,24 @@ const formIcon = (form: Medication['form']): React.ElementType => {
   }
 };
 
+// Syrup doses are stored as e.g. "۵ میلی‌لیتر(cc) - ۱ قاشق مرباخوری" — split them so the
+// card can render the ml amount at normal size and the spoon-equivalent smaller beneath it,
+// instead of one long string that used to wrap and push the action buttons off-screen.
+const splitDoseText = (dose: string): { main: string; sub?: string } => {
+  const sep = ' - ';
+  const idx = dose.indexOf(sep);
+  if (idx === -1) return { main: dose };
+  return { main: dose.slice(0, idx), sub: dose.slice(idx + sep.length) };
+};
+
 export const StackedCards: React.FC<StackedCardsProps> = ({
   medications,
   logs,
   onUpdateStatus,
   priorityMedId,
-  onConsumePriority
+  onConsumePriority,
+  showGestureTutorial,
+  onDismissGestureTutorial
 }) => {
   // Ticks every few seconds purely to re-check whether any 5-minute snooze has
   // expired, so a snoozed card comes back on its own without needing a reload.
@@ -104,6 +120,7 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
   const [startY, setStartY] = useState(0);
 
   const activeMed = orderedPending[0];
+  const activeDoseParts = activeMed ? splitDoseText(activeMed.dose) : { main: '', sub: undefined as string | undefined };
   const activeIsSnoozed = activeMed ? isCurrentlySnoozed(activeMed) : false;
   const activeSecondsLeft = activeMed ? snoozeSecondsLeft(activeMed) : 0;
   const snoozeCountdown = `${toPersianNumbers(String(Math.floor(activeSecondsLeft / 60)).padStart(2, '0'))}:${toPersianNumbers(String(activeSecondsLeft % 60).padStart(2, '0'))}`;
@@ -142,6 +159,24 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
     setDragOffset(0);
   };
 
+  // Brand-new user — no medication has been registered yet at all (different from
+  // "همه داروهای امروز مصرف شد" which only applies once there's at least one medication).
+  if (medications.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-10 px-4 text-center animate-in fade-in duration-500">
+        <div className="w-24 h-24 sm:w-28 sm:h-28 bg-gradient-to-tr from-teal-500 to-emerald-400 rounded-3xl flex items-center justify-center shadow-xl shadow-emerald-500/20 mb-6">
+          <ClipboardList className="w-12 h-12 sm:w-14 sm:h-14 text-white" strokeWidth={2.25} />
+        </div>
+        <h2 className="font-black text-slate-800 dark:text-slate-100 mb-2 text-xl sm:text-2xl">
+          هنوز دارویی ثبت نکرده‌اید
+        </h2>
+        <p className="text-slate-500 dark:text-slate-400 max-w-sm text-sm sm:text-base">
+          داروهای خود را در برنامه ثبت کنید و مصرف روزانهٔ آن‌ها را از همین پنل مدیریت کنید.
+        </p>
+      </div>
+    );
+  }
+
   // If all medications for today are done
   if (pendingMeds.length === 0) {
     return (
@@ -159,7 +194,39 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
     );
   }
 
+  const showTutorial = !!showGestureTutorial && !!activeMed;
+
   return (
+    <>
+      {/* One-time overlay explaining the swipe gestures — shown the first time the
+          user reaches the home panel with at least one medication card visible. */}
+      {showTutorial && (
+        <div className="fixed inset-0 z-[70] bg-slate-900/70 backdrop-blur-sm flex flex-col items-center justify-center px-6 animate-in fade-in duration-200">
+          <div className="flex flex-col items-center gap-2 mb-10 text-white">
+            <ArrowUp className="w-10 h-10 text-emerald-400" strokeWidth={2.5} />
+            <p className="font-black text-sm sm:text-base text-center">به بالا بکشید یعنی مصرف شد</p>
+          </div>
+
+          <div className="w-full max-w-xs h-40 rounded-[32px] border-2 border-dashed border-white/40 flex items-center justify-center text-white/50 text-xs font-bold">
+            کارت دارو
+          </div>
+
+          <div className="flex flex-col items-center gap-2 mt-10 mb-8 text-white">
+            <p className="font-black text-sm sm:text-base text-center">به پایین بکشید یعنی به ۵ دقیقه بعد موکول می‌شود</p>
+            <ArrowDown className="w-10 h-10 text-amber-400" strokeWidth={2.5} />
+          </div>
+
+          <button
+            type="button"
+            onClick={onDismissGestureTutorial}
+            className="flex items-center gap-2 px-6 py-3 bg-white text-slate-800 rounded-2xl font-black text-sm shadow-xl hover:scale-105 active:scale-95 transition-all"
+          >
+            <X className="w-4 h-4" />
+            متوجه شدم
+          </button>
+        </div>
+      )}
+
     <div className="w-full flex flex-col items-center py-2 px-2 select-none">
       {/* Today Header Status - centered */}
       <div className="w-full max-w-md flex flex-col items-center text-center mb-5 sm:mb-7 relative">
@@ -309,12 +376,12 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
                 </div>
 
                 {activeIsSnoozed && (
-                  <div className="mb-2.5 bg-amber-50/90 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2 text-amber-800 dark:text-amber-300 text-xs font-bold">
-                    <span className="flex items-center gap-1.5">
-                      <Clock className="w-4 h-4 text-amber-500" />
+                  <div className="mb-2 bg-amber-50/90 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 text-amber-800 dark:text-amber-300 text-[11px] font-bold">
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-amber-500" />
                       یادآوری بعدی تا
                     </span>
-                    <span className="font-black text-sm tabular-nums">{snoozeCountdown}</span>
+                    <span className="font-black text-xs tabular-nums">{snoozeCountdown}</span>
                   </div>
                 )}
 
@@ -335,9 +402,16 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
                       <Pill className="w-4 h-4 text-emerald-500" />
                       مقدار (دوز)
                     </span>
-                    <span className="font-black text-slate-900 dark:text-white text-lg sm:text-xl">
-                      {toPersianNumbers(activeMed.dose)}
-                    </span>
+                    <div className="flex flex-col items-end leading-tight">
+                      <span className="font-black text-slate-900 dark:text-white text-lg sm:text-xl">
+                        {toPersianNumbers(activeDoseParts.main)}
+                      </span>
+                      {activeDoseParts.sub && (
+                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500">
+                          {toPersianNumbers(activeDoseParts.sub)}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {activeMed.instructions && (
@@ -390,5 +464,6 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
         )}
       </div>
     </div>
+    </>
   );
 };

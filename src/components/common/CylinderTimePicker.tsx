@@ -13,6 +13,9 @@ interface CylinderTimePickerProps {
   onChangeIntervalHours: (v: number) => void;
   intervalDays: number;
   onChangeIntervalDays: (v: number) => void;
+  /** Day of month (۱ تا ۳۱) — used by the "ماهانه" repeat pattern. */
+  monthDay: number;
+  onChangeMonthDay: (v: number) => void;
   /** ISO datetime — set (and changed) each time the user presses "schedule starts now".
    *  When present, all computed/added turns update instantly to start from that moment. */
   scheduleStartAt?: string;
@@ -94,6 +97,12 @@ const intervalDayItems: WheelPickerItem[] = [1, 2, 3].map(v => ({
   label: toPersianNumbers(v)
 }));
 
+// ۱ تا ۳۱ — روز مصرف در الگوی «ماهانه»
+const monthDayItems: WheelPickerItem[] = Array.from({ length: 31 }, (_, i) => ({
+  value: i + 1,
+  label: toPersianNumbers(i + 1)
+}));
+
 const AddedTurnsRow: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="flex flex-wrap gap-2 justify-center items-center pt-3 mt-1 border-t border-slate-200/70 dark:border-slate-700/70">
     <span className="text-xs text-slate-500 font-bold">نوبت‌های افزوده‌شده:</span>
@@ -157,6 +166,8 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
   onChangeIntervalHours,
   intervalDays,
   onChangeIntervalDays,
+  monthDay,
+  onChangeMonthDay,
   scheduleStartAt
 }) => {
   const parseTime = (t?: string) => {
@@ -264,6 +275,54 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
           {dayPreview.map((d, i) => (
             <TurnChip key={`${d}-${i}`}>{d}</TurnChip>
           ))}
+        </AddedTurnsRow>
+      </div>
+    );
+  }
+
+  // Mode: a specific day of every month (e.g. day ۱۶ of each month)
+  if (frequency === 'ماهانه') {
+    return (
+      <div className="bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-4 shadow-inner">
+        <p className="text-center text-sm font-black text-slate-700 dark:text-slate-200 mb-2">
+          روز <span className="text-teal-600 dark:text-teal-400">{toPersianNumbers(monthDay)}</span> هر ماه
+        </p>
+        <div className="flex items-center justify-center">
+          <WheelPicker items={monthDayItems} value={monthDay} onChange={onChangeMonthDay} loop={false} compact />
+        </div>
+
+        <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2">
+          <p className="text-center text-xs font-bold text-slate-500 dark:text-slate-400">ساعت دقیق مصرف در آن روز</p>
+          <ClockWheelRow hour={hour} minute={minute} onChangeHour={setHour} onChangeMinute={setMinute} />
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              onClick={addCurrentClockTime}
+              className="px-5 py-2 bg-gradient-to-r from-teal-500 to-emerald-500 text-white rounded-xl text-xs font-bold shadow-md hover:scale-105 active:scale-95 transition-all"
+            >
+              + افزودن این زمان به برنامه
+            </button>
+          </div>
+        </div>
+
+        {selectedTimes.length > 0 ? (
+          <div className="flex flex-wrap gap-2 justify-center items-center pt-3 mt-1 border-t border-slate-200/70 dark:border-slate-700/70">
+            <span className="text-xs text-slate-500 font-bold">ساعت‌های مصرف:</span>
+            {selectedTimes.map(t => (
+              <TurnChip key={t} onRemove={() => onRemoveTime(t)}>{toPersianNumbers(t)}</TurnChip>
+            ))}
+          </div>
+        ) : (
+          <p className="text-center text-[11px] font-bold text-amber-600 dark:text-amber-400 pt-3 mt-1 border-t border-slate-200/70 dark:border-slate-700/70">
+            هنوز ساعتی اضافه نشده — بعد از تنظیم چرخ ساعت، دکمهٔ «افزودن این زمان» را بزنید.
+          </p>
+        )}
+
+        <AddedTurnsRow>
+          <TurnChip>
+            هر ماه، روز {toPersianNumbers(monthDay)}
+            {selectedTimes.length > 0 ? ` — ساعت ${selectedTimes.map(toPersianNumbers).join('، ')}` : ''}
+          </TurnChip>
         </AddedTurnsRow>
       </div>
     );

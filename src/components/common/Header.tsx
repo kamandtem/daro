@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { requestNotificationPermission, triggerSimulatedReminder } from '../../services/storageService';
 import { Bell, Menu, Activity, Clock, Sparkles } from 'lucide-react';
 import { toEnglishNumbers, toPersianNumbers } from '../../utils/persian';
 import { Medication, DoseLog } from '../../types';
@@ -72,14 +71,6 @@ export const Header: React.FC<HeaderProps> = ({
   });
 
   const badgeCount = pendingMeds.length;
-
-  const handleTestReminder = async () => {
-    const granted = await requestNotificationPermission();
-    triggerSimulatedReminder('یادآور داروتو (تست)', 'زمان مصرف دارو رسیده است!');
-    if (!granted) {
-      alert('یادآور داروتو: زمان مصرف دارو رسیده است!');
-    }
-  };
 
   return (
     <header className="sticky top-2 z-40 px-3 sm:px-6 transition-all duration-200">
@@ -190,13 +181,6 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                 )}
               </div>
-
-              <button
-                onClick={handleTestReminder}
-                className="w-full mt-4 text-[11px] font-bold text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 transition-colors"
-              >
-                پخش یادآور آزمایشی
-              </button>
             </div>
           )}
         </div>

@@ -17,6 +17,8 @@ export function loadAppState(): AppState {
         isDarkMode: parsed.isDarkMode || false,
         hasSeenOnboarding: parsed.hasSeenOnboarding ?? false,
         hasSeenSplash: parsed.hasSeenSplash ?? false,
+        hasSeenCardGestureTutorial: parsed.hasSeenCardGestureTutorial ?? false,
+        hasSeenInteractionsDisclaimer: parsed.hasSeenInteractionsDisclaimer ?? false,
         userName: parsed.userName || 'کاربر داروتو',
         userAvatarUrl: parsed.userAvatarUrl || undefined,
         fontSize: parsed.fontSize || 'medium'
@@ -35,6 +37,8 @@ export function loadAppState(): AppState {
     isDarkMode: false,
     hasSeenOnboarding: false,
     hasSeenSplash: false,
+    hasSeenCardGestureTutorial: false,
+    hasSeenInteractionsDisclaimer: false,
     userName: 'کاربر داروتو',
     userAvatarUrl: undefined,
     fontSize: 'medium'

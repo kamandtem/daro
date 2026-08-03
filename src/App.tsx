@@ -393,6 +393,8 @@ export default function App() {
             onUpdateStatus={handleUpdateDoseStatus}
             priorityMedId={priorityMedId}
             onConsumePriority={() => setPriorityMedId(null)}
+            showGestureTutorial={!state.hasSeenCardGestureTutorial}
+            onDismissGestureTutorial={() => setState(prev => ({ ...prev, hasSeenCardGestureTutorial: true }))}
           />
         )}
 
@@ -415,7 +417,10 @@ export default function App() {
         )}
 
         {state.currentTab === 'interactions' && (
-          <InteractionsView />
+          <InteractionsView
+            showDisclaimerPopup={!state.hasSeenInteractionsDisclaimer}
+            onDismissDisclaimerPopup={() => setState(prev => ({ ...prev, hasSeenInteractionsDisclaimer: true }))}
+          />
         )}
 
       </main>
