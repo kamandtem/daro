@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Medication, MedicationForm, FrequencyType } from '../../types';
 import { toPersianNumbers, toEnglishNumbers } from '../../utils/persian';
-import { Pill, Droplet, Syringe, Pipette, Package, Plus, X, CheckCircle2, Camera, ChevronDown, Check, Pencil } from 'lucide-react';
+import { Pill, Droplet, Syringe, Pipette, Bandage, Package, Plus, X, CheckCircle2, Camera, ChevronDown, Check, Pencil } from 'lucide-react';
 import { CylinderTimePicker, computeIntervalTimes, computeIntervalTimesFromClock, computeWeekdaySchedule } from '../common/CylinderTimePicker';
 import { WheelPicker, WheelPickerItem } from '../common/WheelPicker';
+import { resizeImageFile } from '../../utils/image';
 
 interface AddMedicationWizardProps {
   onAddMedication: (med: Medication) => void;
@@ -17,30 +18,51 @@ interface AddMedicationWizardProps {
   initialInstructions?: string;
 }
 
-type DoseType = 'count' | 'ml';
+type DoseType = 'count' | 'ml' | 'ftu';
+
+// Per-form dose step options for the "count" dose type — each medication form counts
+// its dose differently: pills allow halves up to 3, drops/ampoules are whole numbers up to 3.
+const countStepsForForm = (form: MedicationForm): number[] => {
+  if (form === 'قرص') return [0.5, 1, 2, 3];
+  return [1, 2, 3]; // قطره، آمپول
+};
 
 const spoonLabel = (ml: number): string => {
   const spoons = Math.round(ml / 5);
   return `${toPersianNumbers(spoons)} قاشق مرباخوری`;
 };
 
-// Best-effort parse of a free-form dose string (e.g. "۲ عدد" or "۵ میلی‌لیتر(cc) - ...")
-// back into the wizard's structured dose type/value, used when opening the wizard to edit a medication.
-const parseDoseForEdit = (doseStr: string): { doseType: DoseType; countValue: number; mlValue: number } => {
+// FTU (Fingertip Unit) label — abbreviated per the app's convention as "بند انگشت"
+const ftuLabel = (n: number): string => `${toPersianNumbers(n)} بند انگشت`;
+
+// Best-effort parse of a free-form dose string (e.g. "۲ عدد", "۵ میلی‌لیتر(cc) - ..." or
+// "۱ بند انگشت") back into the wizard's structured dose type/value, used when opening the
+// wizard to edit a medication.
+const parseDoseForEdit = (
+  doseStr: string,
+  form: MedicationForm
+): { doseType: DoseType; countValue: number; mlValue: number; ftuValue: number } => {
   const en = toEnglishNumbers(doseStr);
   const mlMatch = en.match(/(\d+(?:\.\d+)?)\s*(?:میلی‌لیتر|ml|cc)/i);
   if (mlMatch) {
     const val = Math.round(Number(mlMatch[1]));
     const options = [5, 10, 15, 20];
     const nearest = options.reduce((a, b) => (Math.abs(b - val) < Math.abs(a - val) ? b : a));
-    return { doseType: 'ml', countValue: 1, mlValue: nearest };
+    return { doseType: 'ml', countValue: 1, mlValue: nearest, ftuValue: 1 };
   }
-  const countMatch = en.match(/(\d+)\s*(?:عدد|قرص|پرل|قطره)/);
+  const ftuMatch = en.match(/(\d+(?:\.\d+)?)\s*بند\s*انگشت/);
+  if (ftuMatch) {
+    const val = Math.min(3, Math.max(1, Math.round(Number(ftuMatch[1]))));
+    return { doseType: 'ftu', countValue: 1, mlValue: 5, ftuValue: val };
+  }
+  const countMatch = en.match(/(\d+(?:\.\d+)?)\s*(?:عدد|قرص|پرل|قطره)/);
   if (countMatch) {
-    const val = Math.min(10, Math.max(0, Number(countMatch[1])));
-    return { doseType: 'count', countValue: val, mlValue: 5 };
+    const steps = countStepsForForm(form);
+    const raw = Number(countMatch[1]);
+    const val = steps.reduce((a, b) => (Math.abs(b - raw) < Math.abs(a - raw) ? b : a));
+    return { doseType: 'count', countValue: val, mlValue: 5, ftuValue: 1 };
   }
-  return { doseType: 'count', countValue: 1, mlValue: 5 };
+  return { doseType: 'count', countValue: 1, mlValue: 5, ftuValue: 1 };
 };
 
 export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
@@ -54,7 +76,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
   initialInstructions = ''
 }) => {
   const isEditing = !!editMedication;
-  const parsedDose = editMedication ? parseDoseForEdit(editMedication.dose) : null;
+  const parsedDose = editMedication ? parseDoseForEdit(editMedication.dose, editMedication.form) : null;
 
   const [name, setName] = useState(editMedication?.name ?? initialName);
   const [form, setForm] = useState<MedicationForm>(editMedication?.form ?? initialForm);
@@ -70,6 +92,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
   const [doseType, setDoseType] = useState<DoseType>(parsedDose?.doseType ?? 'count');
   const [countValue, setCountValue] = useState<number>(parsedDose?.countValue ?? 1);
   const [mlValue, setMlValue] = useState<number>(parsedDose?.mlValue ?? 5);
+  const [ftuValue, setFtuValue] = useState<number>(parsedDose?.ftuValue ?? 1);
 
   // Schedule times
   const [selectedTimes, setSelectedTimes] = useState<string[]>(editMedication?.times ?? initialTimes);
@@ -92,8 +115,16 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
   useEffect(() => {
     if (form === 'شربت') {
       setDoseType('ml');
+    } else if (form === 'پماد') {
+      setDoseType('ftu');
     } else {
       setDoseType('count');
+      // Snap the count value onto a step that's valid for this form (e.g. pills
+      // allow 0.5, drops/ampoules don't) so the wheel never shows an invalid value.
+      setCountValue(prev => {
+        const steps = countStepsForForm(form);
+        return steps.includes(prev) ? prev : steps.reduce((a, b) => (Math.abs(b - prev) < Math.abs(a - prev) ? b : a), steps[0]);
+      });
     }
   }, [form]);
 
@@ -112,7 +143,8 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
     { id: 'قرص', label: 'قرص', icon: Pill },
     { id: 'شربت', label: 'شربت', icon: Droplet },
     { id: 'آمپول', label: 'آمپول', icon: Syringe },
-    { id: 'قطره', label: 'قطره', icon: Pipette }
+    { id: 'قطره', label: 'قطره', icon: Pipette },
+    { id: 'پماد', label: 'پماد', icon: Bandage }
   ];
 
   const frequencyOptions: { id: FrequencyType; label: string }[] = [
@@ -121,12 +153,17 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
     { id: 'روزهای هفته', label: 'روزهای خاص هفته' }
   ];
 
-  const countItems: WheelPickerItem[] = Array.from({ length: 11 }, (_, i) => ({
-    value: i,
-    label: toPersianNumbers(i)
+  const countItems: WheelPickerItem[] = countStepsForForm(form).map(v => ({
+    value: v,
+    label: Number.isInteger(v) ? toPersianNumbers(v) : toPersianNumbers(v.toFixed(1))
   }));
 
   const mlItems: WheelPickerItem[] = [5, 10, 15, 20].map(v => ({
+    value: v,
+    label: toPersianNumbers(v)
+  }));
+
+  const ftuItems: WheelPickerItem[] = [1, 2, 3].map(v => ({
     value: v,
     label: toPersianNumbers(v)
   }));
@@ -140,19 +177,19 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
     setSelectedTimes(prev => (prev.length > 1 ? prev.filter(t => t !== timeStr) : prev));
   };
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPhotoUrl(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      const resized = await resizeImageFile(file, 480, 0.85);
+      setPhotoUrl(resized);
+    } catch (err) {
+      console.error('Failed to process medication photo:', err);
+      alert('پردازش تصویر با خطا مواجه شد. لطفاً تصویر دیگری را امتحان کنید.');
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitMedication = () => {
     if (!name.trim()) {
       alert('لطفاً نام دارو را وارد کنید');
       return;
@@ -168,7 +205,9 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
 
     const doseText = doseType === 'ml'
       ? `${toPersianNumbers(mlValue)} میلی‌لیتر(cc) - ${spoonLabel(mlValue)}`
-      : `${toPersianNumbers(countValue)} عدد`;
+      : doseType === 'ftu'
+        ? ftuLabel(ftuValue)
+        : `${toPersianNumbers(countValue)} عدد`;
 
     // Derive the actual clock times / weekdays to store from the selected repeat pattern.
     // If "schedule starts now" was pressed, anchor the interval grid to that exact moment.
@@ -232,15 +271,25 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
     onClose();
   };
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitMedication();
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
       <div className="bg-white/85 dark:bg-slate-900/90 backdrop-blur-2xl border border-white/60 dark:border-slate-800 rounded-[40px] shadow-2xl w-full max-w-xl max-h-[90vh] overflow-hidden relative flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="p-2.5 bg-gradient-to-tr from-emerald-500 to-teal-600 text-white rounded-2xl shadow-md">
+            <button
+              type="button"
+              onClick={submitMedication}
+              title={isEditing ? 'ذخیره تغییرات دارو' : 'ثبت نهایی دارو'}
+              className="p-2.5 bg-gradient-to-tr from-emerald-500 to-teal-600 text-white rounded-2xl shadow-md hover:scale-105 active:scale-95 transition-all"
+            >
               {isEditing ? <Pencil className="w-6 h-6" /> : <Plus className="w-6 h-6" />}
-            </div>
+            </button>
             <h3 className="font-black text-slate-800 dark:text-white text-lg sm:text-xl">
               {isEditing ? 'ویرایش دارو' : 'افزودن دارو'}
             </h3>
@@ -276,7 +325,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
               <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
                 ۲. نوع دارو:
               </label>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-5 gap-1.5">
                 {forms.map(f => {
                   const Icon = f.icon;
                   const isActive = form === f.id;
@@ -285,14 +334,14 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                       type="button"
                       key={f.id}
                       onClick={() => setForm(f.id)}
-                      className={`flex flex-col items-center justify-center gap-1 py-2 rounded-xl border transition-all ${
+                      className={`flex flex-col items-center justify-center gap-0.5 py-2 px-1 rounded-xl border transition-all ${
                         isActive
                           ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300 font-bold shadow-sm'
                           : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50'
                       }`}
                     >
-                      <Icon className="w-4 h-4" strokeWidth={2.25} />
-                      <span className="text-[11px] font-semibold">{f.label}</span>
+                      <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} />
+                      <span className="text-[10px] font-semibold leading-none">{f.label}</span>
                     </button>
                   );
                 })}
@@ -305,55 +354,49 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                 ۳. دوز مصرفی در هر نوبت:
               </label>
 
-              {/* Dose type toggle buttons */}
-              <div className="grid grid-cols-2 gap-2.5 mb-3">
-                <button
-                  type="button"
-                  disabled={doseType !== 'count'}
-                  onClick={() => setDoseType('count')}
-                  className={`py-2.5 rounded-2xl text-xs sm:text-sm font-bold border transition-all flex items-center justify-center gap-1.5 ${
-                    doseType === 'count'
-                      ? 'bg-gradient-to-tr from-teal-500 to-emerald-500 text-white border-transparent shadow-md'
-                      : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 opacity-50 cursor-not-allowed'
-                  }`}
-                >
-                  <Pill className="w-4 h-4" />
-                  <span>... عدد</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={doseType !== 'ml'}
-                  onClick={() => setDoseType('ml')}
-                  className={`py-2.5 rounded-2xl text-xs sm:text-sm font-bold border transition-all flex items-center justify-center gap-1.5 ${
-                    doseType === 'ml'
-                      ? 'bg-gradient-to-tr from-teal-500 to-emerald-500 text-white border-transparent shadow-md'
-                      : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 opacity-50 cursor-not-allowed'
-                  }`}
-                >
-                  <span>...میلی‌لیتر(cc)</span>
-                </button>
+              {/* Unit badge — the dose unit is fully determined by the medication type
+                  selected above, so this is just a label (no toggle needed). */}
+              <div className="flex items-center justify-center mb-3">
+                <span className="py-2 px-4 rounded-2xl text-xs sm:text-sm font-bold bg-gradient-to-tr from-teal-500 to-emerald-500 text-white shadow-md flex items-center gap-1.5">
+                  {doseType === 'ml' && <span>واحد: میلی‌لیتر (cc)</span>}
+                  {doseType === 'ftu' && <span>واحد: FTU (بند انگشت)</span>}
+                  {doseType === 'count' && <span>واحد: عدد</span>}
+                </span>
               </div>
 
               {/* Rotating cylinder dose picker — the number rolls freely; the unit/description
                   lives as a title above and a caption below, never squeezed inside the wheel row */}
               <div className="bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-3 shadow-inner">
                 <p className="text-center text-sm font-black text-slate-700 dark:text-slate-200 mb-1">
-                  {doseType === 'count' ? (
+                  {doseType === 'count' && (
                     <>مقدار: <span className="text-teal-600 dark:text-teal-400">{toPersianNumbers(countValue)}</span> عدد</>
-                  ) : (
+                  )}
+                  {doseType === 'ml' && (
                     <>مقدار: <span className="text-teal-600 dark:text-teal-400">{toPersianNumbers(mlValue)}</span> میلی‌لیتر (cc)</>
+                  )}
+                  {doseType === 'ftu' && (
+                    <>مقدار: <span className="text-teal-600 dark:text-teal-400">{toPersianNumbers(ftuValue)}</span> بند انگشت</>
                   )}
                 </p>
                 <div className="flex items-center justify-center">
-                  {doseType === 'count' ? (
+                  {doseType === 'count' && (
                     <WheelPicker items={countItems} value={countValue} onChange={setCountValue} loop={false} />
-                  ) : (
+                  )}
+                  {doseType === 'ml' && (
                     <WheelPicker items={mlItems} value={mlValue} onChange={setMlValue} loop={false} />
+                  )}
+                  {doseType === 'ftu' && (
+                    <WheelPicker items={ftuItems} value={ftuValue} onChange={setFtuValue} loop={false} />
                   )}
                 </div>
                 {doseType === 'ml' && (
-                  <p className="text-center text-xs font-bold text-slate-500 dark:text-slate-400 mt-1">
+                  <p className="text-center text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-1.5">
                     تقریباً {spoonLabel(mlValue)}
+                  </p>
+                )}
+                {doseType === 'ftu' && (
+                  <p className="text-center text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-1.5">
+                    هر FTU تقریباً معادل ۱ بند انگشت اشاره
                   </p>
                 )}
               </div>
@@ -496,16 +539,18 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
               </h4>
               <input
                 type="number"
+                inputMode="numeric"
                 min={0}
                 value={remainingCount}
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => {
-                  const v = Number(e.target.value);
+                  const v = e.target.value === '' ? 0 : Math.max(0, Number(e.target.value));
                   setRemainingCount(v);
-                  // Total tracks along with the remaining count — not shown to the
-                  // user separately anymore, just kept consistent internally.
+                  // Total tracks along with the remaining count — this keeps the number
+                  // consistent with what the medication list / low-stock warnings show.
                   setTotalCount(prev => Math.max(prev, v));
                 }}
-                className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-sm font-bold text-center"
+                className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-xl text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-teal-500/50"
               />
             </div>
 

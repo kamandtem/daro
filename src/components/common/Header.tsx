@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { requestNotificationPermission, triggerSimulatedReminder } from '../../services/storageService';
-import { Bell, Menu, Activity, Clock, Sparkles, X } from 'lucide-react';
+import { Bell, Menu, Activity, Clock, Sparkles } from 'lucide-react';
 import { toEnglishNumbers, toPersianNumbers } from '../../utils/persian';
 import { Medication, DoseLog } from '../../types';
 
@@ -8,6 +8,9 @@ interface HeaderProps {
   onOpenMenu: () => void;
   medications: Medication[];
   logs: DoseLog[];
+  /** Called with a medication id when the user taps the "نوبت بعدی" row — should
+   *  navigate to the home tab and bring that medication's card to the front. */
+  onOpenReminder?: (medId: string) => void;
 }
 
 // Converts a "HH:MM" (Persian or English digits) schedule time into minutes-of-day
@@ -21,7 +24,8 @@ const timeToMinutes = (time: string): number => {
 export const Header: React.FC<HeaderProps> = ({
   onOpenMenu,
   medications,
-  logs
+  logs,
+  onOpenReminder
 }) => {
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -127,12 +131,6 @@ export const Header: React.FC<HeaderProps> = ({
                 <h3 className="font-black text-slate-800 dark:text-white text-base sm:text-lg">
                   یادآوری‌های امروز
                 </h3>
-                <button
-                  onClick={() => setIsPanelOpen(false)}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
               </div>
 
               {/* Progress bar - today's adherence status, matching the reports panel */}
@@ -159,7 +157,16 @@ export const Header: React.FC<HeaderProps> = ({
               {/* Next dose row */}
               <div className="border-t border-slate-100 dark:border-slate-800 pt-3.5">
                 {nextMed && nextMedTime ? (
-                  <div className="flex items-center gap-3 bg-teal-50/70 dark:bg-teal-950/40 rounded-2xl p-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (nextMed) {
+                        onOpenReminder?.(nextMed.id);
+                      }
+                      setIsPanelOpen(false);
+                    }}
+                    className="w-full flex items-center gap-3 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100/80 dark:hover:bg-teal-950/60 rounded-2xl p-3 text-right transition-colors active:scale-[0.98]"
+                  >
                     <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-white shrink-0 shadow-sm">
                       <Clock className="w-5 h-5" />
                     </div>
@@ -171,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
                         {nextMed.name} - ساعت {toPersianNumbers(nextMedTime)}
                       </p>
                     </div>
-                  </div>
+                  </button>
                 ) : (
                   <div className="flex items-center gap-3 bg-emerald-50/70 dark:bg-emerald-950/40 rounded-2xl p-3">
                     <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-white shrink-0 shadow-sm">

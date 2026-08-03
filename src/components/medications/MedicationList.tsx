@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Medication, MedicationForm } from '../../types';
 import { toPersianNumbers } from '../../utils/persian';
-import { Pill, AlertTriangle, Plus, Trash2, Pencil, CheckCircle, Search, Filter, Clock } from 'lucide-react';
+import { Pill, Droplet, Syringe, Pipette, Bandage, AlertTriangle, Plus, Trash2, Pencil, CheckCircle, Search, Filter, Clock, X } from 'lucide-react';
 
 interface MedicationListProps {
   medications: Medication[];
@@ -12,8 +12,18 @@ interface MedicationListProps {
   onOpenAddWizard: () => void;
 }
 
-const formEmoji = (form: Medication['form']) =>
-  form === 'قرص' ? '💊' : form === 'شربت' ? '💧' : form === 'آمپول' ? '💉' : '🧴';
+// Same icon set used in the add-medication wizard's type picker, so a medication's
+// icon looks identical everywhere in the app (no emoji here).
+const formIcon = (form: Medication['form']): React.ElementType => {
+  switch (form) {
+    case 'قرص': return Pill;
+    case 'شربت': return Droplet;
+    case 'آمپول': return Syringe;
+    case 'قطره': return Pipette;
+    case 'پماد': return Bandage;
+    default: return Pill;
+  }
+};
 
 export const MedicationList: React.FC<MedicationListProps> = ({
   medications,
@@ -25,6 +35,7 @@ export const MedicationList: React.FC<MedicationListProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterForm, setFilterForm] = useState<string>('all');
+  const [deleteTarget, setDeleteTarget] = useState<Medication | null>(null);
 
   const filteredMeds = medications.filter(med => {
     const matchesSearch = med.name.toLowerCase().includes(searchTerm.toLowerCase()) || med.notes?.toLowerCase().includes(searchTerm.toLowerCase());
@@ -87,20 +98,25 @@ export const MedicationList: React.FC<MedicationListProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {(['all', 'قرص', 'شربت', 'آمپول', 'قطره'] as const).map(form => (
-            <button
-              key={form}
-              onClick={() => setFilterForm(form)}
-              className={`px-3.5 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all backdrop-blur-sm ${
-                filterForm === form
-                  ? 'bg-gradient-to-tr from-teal-600 to-emerald-500 text-white shadow-md'
-                  : 'bg-white/40 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300 border border-white/50 dark:border-slate-700/50 hover:bg-white/60 shadow-2xs'
-              }`}
-            >
-              {form === 'all' ? 'تنوع همه داروها' : form === 'قرص' ? '💊 قرص' : form === 'شربت' ? '💧 شربت' : form === 'آمپول' ? '💉 آمپول' : '🧴 قطره'}
-            </button>
-          ))}
+        <div className="grid grid-cols-6 gap-1.5 sm:w-fit">
+          {(['all', 'قرص', 'شربت', 'آمپول', 'قطره', 'پماد'] as const).map(form => {
+            const Icon = form === 'all' ? Filter : formIcon(form);
+            const isActive = filterForm === form;
+            return (
+              <button
+                key={form}
+                onClick={() => setFilterForm(form)}
+                title={form === 'all' ? 'همه داروها' : form}
+                className={`flex items-center justify-center py-2.5 rounded-2xl transition-all backdrop-blur-sm ${
+                  isActive
+                    ? 'bg-gradient-to-tr from-teal-600 to-emerald-500 text-white shadow-md'
+                    : 'bg-white/40 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 border border-white/50 dark:border-slate-700/50 hover:bg-white/60 shadow-2xs'
+                }`}
+              >
+                <Icon className="w-4 h-4" strokeWidth={2.25} />
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -135,8 +151,11 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                         <img src={med.photoUrl} alt={med.name} className="w-full h-full object-cover" />
                       </div>
                     ) : (
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-2xl shadow-md text-white shrink-0">
-                        {formEmoji(med.form)}
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center shadow-md text-white shrink-0">
+                        {(() => {
+                          const Icon = formIcon(med.form);
+                          return <Icon className="w-6 h-6" strokeWidth={2.25} />;
+                        })()}
                       </div>
                     )}
 
@@ -157,16 +176,7 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                           <Clock className="w-3.5 h-3.5 text-blue-500" />
                           {med.times.map(t => toPersianNumbers(t)).join('، ')}
                         </span>
-                        <span className="bg-white/70 dark:bg-slate-900/50 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 border border-white/70 dark:border-slate-700/50">
-                          {med.frequency}
-                        </span>
                       </div>
-
-                      {med.notes && (
-                        <p className="text-xs text-slate-400 mt-2 italic bg-slate-50/70 dark:bg-slate-900/50 p-2 rounded-xl border border-slate-100 dark:border-slate-800">
-                          📌 علت مصرف: {med.notes}
-                        </p>
-                      )}
                     </div>
                   </div>
 
@@ -226,7 +236,7 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                     </button>
 
                     <button
-                      onClick={() => onDeleteMedication(med.id)}
+                      onClick={() => setDeleteTarget(med)}
                       className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors"
                       title="حذف دارو"
                     >
@@ -237,6 +247,46 @@ export const MedicationList: React.FC<MedicationListProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Delete confirmation modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 rounded-[32px] shadow-2xl w-full max-w-xs p-6 text-center border border-white/60 dark:border-slate-800 relative">
+            <button
+              onClick={() => setDeleteTarget(null)}
+              className="absolute top-4 left-4 p-1.5 text-slate-300 hover:text-slate-500 dark:hover:text-slate-300 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-500 flex items-center justify-center">
+              <Trash2 className="w-7 h-7" />
+            </div>
+            <h3 className="font-black text-slate-800 dark:text-white text-lg mb-2">
+              حذف {deleteTarget.name}
+            </h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+              آیا از حذف این دارو اطمینان دارید؟ این عملیات قابل بازگشت نیست.
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setDeleteTarget(null)}
+                className="flex-1 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
+              >
+                خیر
+              </button>
+              <button
+                onClick={() => {
+                  onDeleteMedication(deleteTarget.id);
+                  setDeleteTarget(null);
+                }}
+                className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-rose-500 to-rose-600 text-white font-black shadow-lg shadow-rose-500/30 hover:scale-[1.02] active:scale-95 transition-all"
+              >
+                بله
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

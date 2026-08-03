@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { NavigationTab } from '../../types';
 import { toPersianNumbers } from '../../utils/persian';
+import { resizeImageFile } from '../../utils/image';
 
 interface SideDrawerProps {
   isOpen: boolean;
@@ -24,6 +25,9 @@ interface SideDrawerProps {
   onOpenSettings: () => void;
   userName?: string;
   userAvatarUrl?: string;
+  /** Called with a resized data URL when the user picks a new photo from the
+   *  camera badge on the avatar — saves immediately, no separate "save" step. */
+  onChangeAvatar?: (dataUrl: string) => void;
   activeMedsCount?: number;
   adherenceRate?: number;
   takenTodayCount?: number;
@@ -41,6 +45,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
   onOpenSettings,
   userName = 'کاربر داروتو',
   userAvatarUrl,
+  onChangeAvatar,
   activeMedsCount = 6,
   adherenceRate = 98,
   takenTodayCount = 0,
@@ -50,6 +55,22 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
   const [dragX, setDragX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const startXRef = useRef(0);
+
+  const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const resized = await resizeImageFile(file, 480, 0.85);
+      onChangeAvatar?.(resized);
+    } catch (err) {
+      console.error('Failed to process avatar image:', err);
+    }
+  };
+
+  // Real 5-star health/adherence rating, derived from the actual adherence rate
+  // (every 20% ≈ one star), rounded to the nearest half-star — no longer a fixed ۵.۰.
+  const healthStars = Math.min(5, Math.max(0, Math.round((adherenceRate / 100) * 5 * 2) / 2));
+  const healthStarsLabel = `${toPersianNumbers(healthStars.toFixed(1))} ★`;
 
   if (!isOpen) return null;
 
@@ -88,18 +109,18 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-end animate-in fade-in duration-200">
       {/* Backdrop */}
       <div 
         className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" 
         onClick={onClose}
       />
 
-      {/* Drawer Content - anchored purely to the top-right corner with a fixed width
-          (never stretches toward the left edge / center), swipe-right to dismiss.
-          Sizes below are kept compact enough that everything fits without scrolling. */}
+      {/* Drawer Content - appears centered vertically (not pinned to the top),
+          flush to the right edge horizontally. Height follows its own content
+          instead of being stretched, so there's no leftover empty space. */}
       <div 
-        className="fixed top-3 bottom-3 right-3 w-[78vw] max-w-[300px] bg-[#F0FDF4]/95 dark:bg-slate-900 shadow-2xl flex flex-col overflow-hidden z-10 p-3.5 rounded-[28px] border border-white/40 dark:border-slate-800 animate-in slide-in-from-right duration-300"
+        className="relative w-[78vw] max-w-[300px] max-h-[85vh] bg-[#F0FDF4]/95 dark:bg-slate-900 shadow-2xl flex flex-col overflow-hidden z-10 p-3 rounded-[28px] border border-white/40 dark:border-slate-800 animate-in slide-in-from-right duration-300"
         style={{
           transform: `translateX(${dragX}px)`,
           opacity: Math.max(0.3, 1 - dragX / 300),
@@ -110,7 +131,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
         onTouchEnd={handleTouchEnd}
       >
         
-        <div className="space-y-3 flex-1 min-h-0 flex flex-col">
+        <div className="space-y-2.5 flex flex-col">
           {/* Top Profile Card Header */}
           <div className="bg-gradient-to-b from-white/90 via-emerald-50/50 to-teal-50/40 dark:from-slate-800/90 dark:via-slate-800/60 dark:to-teal-950/30 rounded-[24px] p-3 border border-teal-100/80 dark:border-slate-700/60 shadow-lg relative overflow-hidden backdrop-blur-xl shrink-0">
             
@@ -147,8 +168,11 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                     )}
                   </div>
                 </div>
-                <div className="absolute bottom-0 right-0 w-4 h-4 bg-teal-500 rounded-full border-2 border-white dark:border-slate-800 flex items-center justify-center text-white shadow-md">
-                  <Camera className="w-2 h-2" />
+                <div className="absolute bottom-0 right-0 w-4 h-4 bg-teal-500 rounded-full border-2 border-white dark:border-slate-800 flex items-center justify-center text-white shadow-md cursor-pointer hover:scale-110 transition-transform">
+                  <label className="w-full h-full flex items-center justify-center cursor-pointer">
+                    <Camera className="w-2 h-2" />
+                    <input type="file" accept="image/*" className="hidden" onChange={handleAvatarFile} />
+                  </label>
                 </div>
               </div>
 
@@ -173,7 +197,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
               {/* Metrics Row */}
               <div className="w-full grid grid-cols-3 gap-1 mt-2 mb-2 pt-2 border-t border-teal-100/60 dark:border-slate-700/60 text-center">
                 <div>
-                  <span className="text-xs font-black text-slate-800 dark:text-white block">۵.۰ ★</span>
+                  <span className="text-xs font-black text-slate-800 dark:text-white block">{healthStarsLabel}</span>
                   <span className="text-[9px] text-slate-400 font-medium">سلامت</span>
                 </div>
                 <div className="border-r border-l border-teal-100/60 dark:border-slate-700/60">

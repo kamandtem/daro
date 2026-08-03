@@ -81,7 +81,8 @@ export function getFormEmoji(form: string): string {
     case 'قرص': return '💊';
     case 'شربت': return '💧';
     case 'آمپول': return '💉';
-    case 'قطره': return '🧴';
+    case 'قطره': return '💧';
+    case 'پماد': return '🧴';
     default: return '💊';
   }
 }

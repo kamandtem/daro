@@ -1,4 +1,4 @@
-export type MedicationForm = 'قرص' | 'شربت' | 'آمپول' | 'قطره';
+export type MedicationForm = 'قرص' | 'شربت' | 'آمپول' | 'قطره' | 'پماد';
 
 export type TimeOfDay = 'صبح' | 'ظهر' | 'شب' | 'زمان دلخواه';
 

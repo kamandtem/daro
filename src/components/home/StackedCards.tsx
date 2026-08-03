@@ -16,7 +16,7 @@ interface StackedCardsProps {
 }
 
 const formEmoji = (form: Medication['form']) =>
-  form === 'قرص' ? '💊' : form === 'شربت' ? '💧' : form === 'آمپول' ? '💉' : '🧴';
+  form === 'قرص' ? '💊' : form === 'شربت' ? '💧' : form === 'آمپول' ? '💉' : form === 'پماد' ? '🧴' : '💧';
 
 export const StackedCards: React.FC<StackedCardsProps> = ({
   medications,
@@ -39,6 +39,17 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
       return new Date(log.snoozeUntil).getTime() > nowTick;
     }
     return false;
+  };
+
+  // How many whole seconds remain on a medication's snooze — used to show a live
+  // countdown when it's the only card left (so "بعداً" visibly does something even
+  // when there's nothing else to swap the front card with).
+  const snoozeSecondsLeft = (m: Medication): number => {
+    const log = logs.find(l => l.medId === m.id);
+    if (log?.status === 'snoozed' && log.snoozeUntil) {
+      return Math.max(0, Math.round((new Date(log.snoozeUntil).getTime() - nowTick) / 1000));
+    }
+    return 0;
   };
 
   // We filter pending medications for today (not yet taken)
@@ -83,6 +94,9 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
   const [startY, setStartY] = useState(0);
 
   const activeMed = orderedPending[0];
+  const activeIsSnoozed = activeMed ? isCurrentlySnoozed(activeMed) : false;
+  const activeSecondsLeft = activeMed ? snoozeSecondsLeft(activeMed) : 0;
+  const snoozeCountdown = `${toPersianNumbers(String(Math.floor(activeSecondsLeft / 60)).padStart(2, '0'))}:${toPersianNumbers(String(activeSecondsLeft % 60).padStart(2, '0'))}`;
 
   const handleAction = (status: 'taken' | 'snoozed') => {
     if (!activeMed) return;
@@ -266,7 +280,7 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
                     )}
                     <div className="min-w-0">
                       <span className="text-[11px] font-bold text-teal-700 dark:text-teal-300 uppercase tracking-wider block">
-                        نوبت فعلی
+                        {activeIsSnoozed ? 'به تعویق افتاد' : 'نوبت فعلی'}
                       </span>
                       <h3 className="font-black text-slate-900 dark:text-white leading-tight truncate text-lg sm:text-xl">
                         {activeMed.name}
@@ -274,6 +288,16 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {activeIsSnoozed && (
+                  <div className="mb-2.5 bg-amber-50/90 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-2 text-amber-800 dark:text-amber-300 text-xs font-bold">
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="w-4 h-4 text-amber-500" />
+                      یادآوری بعدی تا
+                    </span>
+                    <span className="font-black text-sm tabular-nums">{snoozeCountdown}</span>
+                  </div>
+                )}
 
                 {/* Schedule & Dose Info - bigger, clearer rows */}
                 <div className="space-y-2.5">
@@ -319,10 +343,10 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
                 <button
                   onClick={() => handleAction('snoozed')}
                   className="w-1/3 flex items-center justify-center gap-1 py-3.5 bg-amber-50/90 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 rounded-2xl hover:bg-amber-100 font-bold text-xs sm:text-sm transition-all active:scale-95 shadow-sm"
-                  title="یادآوری بعداً"
+                  title={activeIsSnoozed ? 'تمدید ۵ دقیقه دیگر' : 'یادآوری بعداً'}
                 >
                   <Clock className="w-4 h-4 text-amber-500" />
-                  <span>بعداً</span>
+                  <span>{activeIsSnoozed ? 'تمدید' : 'بعداً'}</span>
                 </button>
 
                 <button

@@ -11,6 +11,7 @@ import { MedicationList } from './components/medications/MedicationList';
 import { AddMedicationWizard } from './components/medications/AddMedicationWizard';
 import { ReportsView } from './components/reports/ReportsView';
 import { SettingsView } from './components/settings/SettingsView';
+import { requestNotificationPermissions, syncMedicationNotifications, addNotificationTapListener } from './services/notificationService';
 import { LogOut } from 'lucide-react';
 
 const FONT_SIZE_CLASS: Record<FontSize, string> = {
@@ -33,16 +34,10 @@ export default function App() {
   const [priorityMedId, setPriorityMedId] = useState<string | null>(null);
   const snoozeTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
-  // Ask for notification permission early so the 5-minute "بعداً" reminder can
-  // actually alert the user even if they've navigated away from the app.
+  // Ask for notification permission early — covers both real scheduled dose-time
+  // alerts (native, via Capacitor) and the 5-minute "بعداً" reminder fallback (web).
   useEffect(() => {
-    try {
-      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-        Notification.requestPermission();
-      }
-    } catch (e) {
-      console.warn('Notification permission request failed:', e);
-    }
+    requestNotificationPermissions();
   }, []);
 
   // Bring the user back to the home tab with this medication's card in front —
@@ -51,6 +46,31 @@ export default function App() {
     setState(prev => ({ ...prev, currentTab: 'today' }));
     setPriorityMedId(medId);
   }, []);
+
+  // Tapping an actual scheduled dose-time notification (native) opens the app on
+  // that exact medication's card, same as the in-app "نوبت بعدی" row.
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    let cancelled = false;
+    (async () => {
+      const remove = await addNotificationTapListener((medId) => openReminderForMed(medId));
+      if (cancelled) {
+        remove?.();
+      } else {
+        cleanup = remove;
+      }
+    })();
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [openReminderForMed]);
+
+  // Keep native scheduled notifications in sync with each medication's current
+  // dose times whenever the medication list changes (added/edited/deleted/toggled).
+  useEffect(() => {
+    syncMedicationNotifications(state.medications);
+  }, [state.medications]);
 
   const scheduleSnoozeReminder = useCallback((med: Medication) => {
     if (snoozeTimers.current[med.id]) {
@@ -343,6 +363,7 @@ export default function App() {
         onOpenMenu={() => setIsMenuOpen(true)}
         medications={profileMeds}
         logs={profileLogs}
+        onOpenReminder={openReminderForMed}
       />
 
       {/* Side Drawer Menu matching Image 3 */}
@@ -356,6 +377,7 @@ export default function App() {
         onOpenSettings={() => setIsSettingsOpen(true)}
         userName={state.userName}
         userAvatarUrl={state.userAvatarUrl}
+        onChangeAvatar={(dataUrl) => setState(prev => ({ ...prev, userAvatarUrl: dataUrl }))}
         activeMedsCount={activeMedsCount}
         adherenceRate={adherenceRate}
         takenTodayCount={takenTodayCount}

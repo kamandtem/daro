@@ -22,9 +22,11 @@ interface WheelPickerProps {
   valueClassName?: string;
 }
 
-export const WHEEL_ITEM_HEIGHT = 52;
+// Tighter row spacing than before — shrinks the whole picker's footprint while keeping
+// the same number of visible rows, matching the compact reference design.
+export const WHEEL_ITEM_HEIGHT = 40;
 const ITEM_HEIGHT = WHEEL_ITEM_HEIGHT;
-const COMPACT_ITEM_HEIGHT = 38;
+const COMPACT_ITEM_HEIGHT = 32;
 
 // Small haptic "tick" each time the value advances by one step — mirrors the
 // tiny buzz of a physical keyboard/keypad so the roller feels responsive.
@@ -123,18 +125,20 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
   const offsets = Array.from({ length: VISIBLE_RADIUS * 2 + 1 }, (_, i) => i - VISIBLE_RADIUS);
 
   return (
-    <div className={`flex flex-col items-center select-none ${disabled ? 'opacity-40 pointer-events-none' : ''}`}>
+    <div className={`flex flex-col items-center select-none w-full ${disabled ? 'opacity-40 pointer-events-none' : ''}`}>
       <button
         type="button"
         onClick={() => applyDelta(-1)}
-        className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 active:scale-90 transition-all"
+        className="p-1.5 text-emerald-500 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-300 active:scale-90 transition-all"
         tabIndex={disabled ? -1 : 0}
       >
-        <ChevronUp className="w-4 h-4" />
+        <ChevronUp className={compact ? 'w-5 h-5' : 'w-6 h-6'} strokeWidth={2.75} />
       </button>
 
+      {/* Full-width drag surface — touching anywhere in this area (not just directly
+          on the number) drags the wheel, matching the reference picker's behavior. */}
       <div
-        className={`relative overflow-hidden touch-none cursor-grab active:cursor-grabbing ${compact ? 'w-full max-w-[4.5rem]' : 'w-full max-w-[10.5rem]'}`}
+        className="relative overflow-hidden touch-none cursor-grab active:cursor-grabbing w-full"
         style={{ height: ITEM_H * (VISIBLE_RADIUS * 2 + 1) }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -142,8 +146,10 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
         onPointerCancel={endDrag}
         onPointerLeave={endDrag}
       >
+        {/* Selection indicator: a full-width green bar behind the centered row —
+            no border/pill box, so long labels (e.g. "۷.۵") never get visually clipped. */}
         <div
-          className="absolute inset-x-0 top-1/2 rounded-2xl bg-slate-100/80 dark:bg-slate-700/60 border border-slate-200/70 dark:border-slate-600/50 pointer-events-none z-0"
+          className="absolute inset-x-0 top-1/2 rounded-xl bg-emerald-500/12 dark:bg-emerald-400/15 pointer-events-none z-0"
           style={{ height: ITEM_H, marginTop: -ITEM_H / 2 }}
         />
         {offsets.map(off => {
@@ -177,20 +183,20 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
             >
               {isCenter ? (
                 <>
-                  <span className={`font-black leading-tight whitespace-nowrap ${valueClassName} ${compact ? 'text-lg' : 'text-2xl'}`}>
+                  <span className={`font-black leading-tight whitespace-nowrap ${valueClassName} ${compact ? 'text-base' : 'text-xl'}`}>
                     {item.label}
                   </span>
                   {item.unit && !compact && (
-                    <span className="font-bold text-[11px] text-slate-400 dark:text-slate-500 leading-tight whitespace-nowrap mt-0.5">
+                    <span className="font-bold text-[10px] text-slate-400 dark:text-slate-500 leading-tight whitespace-nowrap">
                       {item.unit}
                     </span>
                   )}
                   {item.sublabel && !compact && (
-                    <span className={`text-[11px] font-bold leading-tight whitespace-nowrap mt-0.5 ${accentClassName}`}>{item.sublabel}</span>
+                    <span className={`text-[10px] font-bold leading-tight whitespace-nowrap ${accentClassName}`}>{item.sublabel}</span>
                   )}
                 </>
               ) : (
-                <span className={`font-bold text-slate-400 dark:text-slate-500 leading-tight whitespace-nowrap ${compact ? 'text-sm' : 'text-base'}`}>
+                <span className={`font-bold text-slate-400 dark:text-slate-500 leading-tight whitespace-nowrap ${compact ? 'text-xs' : 'text-sm'}`}>
                   {item.label}
                 </span>
               )}
@@ -202,10 +208,10 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
       <button
         type="button"
         onClick={() => applyDelta(1)}
-        className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 active:scale-90 transition-all"
+        className="p-1.5 text-rose-500 hover:text-rose-600 dark:text-rose-400 dark:hover:text-rose-300 active:scale-90 transition-all"
         tabIndex={disabled ? -1 : 0}
       >
-        <ChevronDown className="w-4 h-4" />
+        <ChevronDown className={compact ? 'w-5 h-5' : 'w-6 h-6'} strokeWidth={2.75} />
       </button>
     </div>
   );

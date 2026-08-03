@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Settings as SettingsIcon, Camera, User, Type, Check } from 'lucide-react';
 import { FontSize } from '../../types';
+import { resizeImageFile } from '../../utils/image';
 
 interface SettingsViewProps {
   onClose: () => void;
@@ -27,14 +28,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     { id: 'large', label: 'بزرگ', sample: 'text-xl' }
   ];
 
-  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setAvatarUrl(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    try {
+      const resized = await resizeImageFile(file, 480, 0.85);
+      setAvatarUrl(resized);
+      // Persist right away — the user shouldn't have to also find and tap "ذخیره
+      // تغییرات" for the new photo to survive leaving this screen.
+      onSave({ userName: name.trim() || 'کاربر داروتو', userAvatarUrl: resized, fontSize: selectedFontSize });
+    } catch (err) {
+      console.error('Failed to process avatar image:', err);
+      alert('پردازش تصویر با خطا مواجه شد. لطفاً تصویر دیگری را امتحان کنید.');
     }
   };
 
