@@ -199,8 +199,11 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
               }}
             >
               <div className="w-full h-[380px] sm:h-[410px] rounded-[40px] bg-white/70 dark:bg-slate-800/70 backdrop-blur-xl border border-white/60 dark:border-slate-700/40 shadow-lg p-5 flex flex-col items-center justify-start gap-2 text-center pt-6">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-400/70 to-emerald-300/70 flex items-center justify-center text-xl shadow-sm shrink-0">
-                  {formEmoji(med.form)}
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-teal-400/70 to-emerald-300/70 flex items-center justify-center shadow-sm shrink-0 text-white">
+                  {(() => {
+                    const Icon = formIcon(med.form);
+                    return <Icon className="w-5 h-5" strokeWidth={2.25} />;
+                  })()}
                 </div>
                 <div className="min-w-0">
                   <span className="font-bold text-slate-700 dark:text-slate-200 text-xs sm:text-sm truncate block">{med.name}</span>
