@@ -125,7 +125,7 @@ export const WheelPicker: React.FC<WheelPickerProps> = ({
   const offsets = Array.from({ length: VISIBLE_RADIUS * 2 + 1 }, (_, i) => i - VISIBLE_RADIUS);
 
   return (
-    <div className={`flex flex-col items-center select-none w-full ${disabled ? 'opacity-40 pointer-events-none' : ''}`}>
+    <div className={`flex flex-col items-center select-none w-full ${compact ? 'max-w-[92px]' : 'max-w-[128px]'} mx-auto ${disabled ? 'opacity-40 pointer-events-none' : ''}`}>
       <button
         type="button"
         onClick={() => applyDelta(-1)}

@@ -38,7 +38,7 @@ export const MedicationList: React.FC<MedicationListProps> = ({
   const [deleteTarget, setDeleteTarget] = useState<Medication | null>(null);
 
   const filteredMeds = medications.filter(med => {
-    const matchesSearch = med.name.toLowerCase().includes(searchTerm.toLowerCase()) || med.notes?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = med.name.toLowerCase().includes(searchTerm.toLowerCase()) || med.notes?.toLowerCase().includes(searchTerm.toLowerCase()) || med.reason?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesForm = filterForm === 'all' || med.form === filterForm;
     return matchesSearch && matchesForm;
   });
@@ -176,6 +176,11 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                           <Clock className="w-3.5 h-3.5 text-blue-500" />
                           {med.times.map(t => toPersianNumbers(t)).join('، ')}
                         </span>
+                        {med.reason && (
+                          <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                            علت مصرف: {med.reason}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>

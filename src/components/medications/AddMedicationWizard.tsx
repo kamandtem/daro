@@ -110,6 +110,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
   // Instructions / Notes
   const [instructions, setInstructions] = useState(editMedication?.instructions ?? initialInstructions);
   const [notes, setNotes] = useState(editMedication?.notes ?? '');
+  const [reason, setReason] = useState(editMedication?.reason ?? '');
 
   // Keep dose type in sync with the selected medication form
   useEffect(() => {
@@ -238,6 +239,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
         alertThreshold: Number(alertThreshold) || 5,
         notes: notes.trim() || editMedication.notes,
         instructions: instructions.trim() || editMedication.instructions,
+        reason: reason.trim() || editMedication.reason,
         photoUrl,
         scheduleStartAt
       };
@@ -262,6 +264,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
       familyMemberId: 'me',
       notes: notes.trim() || 'ثبت شده توسط کاربر',
       instructions: instructions.trim() || 'مصرف طبق دستور پزشک',
+      reason: reason.trim() || undefined,
       photoUrl,
       createdAt: new Date().toLocaleDateString('fa-IR'),
       scheduleStartAt
@@ -346,6 +349,19 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                   );
                 })}
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
+                علت مصرف <span className="text-slate-400 font-medium">(اختیاری)</span>:
+              </label>
+              <input
+                type="text"
+                placeholder="مثلاً: گلودرد"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl font-bold text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500 transition-colors text-sm"
+              />
             </div>
 
             {/* STEP 2: Dose */}

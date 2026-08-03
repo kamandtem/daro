@@ -1,8 +1,8 @@
 import React from 'react';
 import { Medication, DoseLog } from '../../types';
-import { toPersianNumbers, PERSIAN_WEEKDAYS, speakPersian } from '../../utils/persian';
+import { toPersianNumbers, PERSIAN_WEEKDAYS } from '../../utils/persian';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area, CartesianGrid } from 'recharts';
-import { BarChart3, CheckCircle2, TrendingUp, Calendar, Volume2 } from 'lucide-react';
+import { BarChart3, Calendar } from 'lucide-react';
 
 interface ReportsViewProps {
   medications: Medication[];
@@ -18,58 +18,39 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
   const takenToday = todayLogs.filter(l => l.status === 'taken').length;
   const todayAdherence = totalMeds > 0 ? Math.min(100, Math.round((takenToday / totalMeds) * 100)) : 0;
 
-  // Real total taken doses count (100% dynamic from user logs)
-  const totalTakenCount = logs.filter(l => l.status === 'taken').length;
+  // Real per-day adherence for the current calendar week (Saturday through Friday,
+  // the week containing today), built strictly from the user's own dose logs
+  // (grouped by their actual `date` field) — days with no logged doses correctly
+  // show 0%, nothing here is simulated/decorative.
+  // JS getDay(): 0=Sunday..6=Saturday → Persian week index: 0=Saturday..6=Friday
+  const today = new Date();
+  const todayPersianIndex = (today.getDay() + 1) % 7;
+  const saturday = new Date(today);
+  saturday.setDate(today.getDate() - todayPersianIndex);
 
-  // Dynamic overall adherence rate based on actual logs (all-time)
-  const totalLogsCount = logs.length;
-  const realAdherence = totalLogsCount > 0
-    ? Math.round((totalTakenCount / totalLogsCount) * 100)
-    : 0;
-
-  // Dynamic Health Rank title (used only for the spoken report, no longer displayed as a badge)
-  const healthRank = realAdherence >= 90
-    ? 'بسیار منظم 🌟'
-    : realAdherence >= 70
-    ? 'خوب 👍'
-    : realAdherence >= 50
-    ? 'متوسط ⚡'
-    : totalLogsCount > 0
-    ? 'نیاز به دقت 💪'
-    : 'بدون سابقه ثبت‌شده';
-
-  // Real per-day adherence for the last 7 calendar days, built strictly from the
-  // user's own dose logs (grouped by their actual `date` field) — days with no
-  // logged doses correctly show 0%, nothing here is simulated/decorative.
   const weeklyData = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
+    // The chart draws items left-to-right in array order. So that a right-to-left
+    // (RTL) reader sees Saturday first and Friday last, index 0 here must be Friday
+    // (drawn at the chart's left edge) and index 6 must be Saturday (drawn at the
+    // chart's right edge) — i.e. weekday offset = 6 - i.
+    const weekdayOffset = 6 - i;
+    const d = new Date(saturday);
+    d.setDate(saturday.getDate() + weekdayOffset);
     const dateStr = d.toISOString().split('T')[0];
     const dayLogs = logs.filter(l => l.date === dateStr);
     const dayTaken = dayLogs.filter(l => l.status === 'taken').length;
     // Prefer today's active-medication count as the expected-doses denominator;
-    // for past days (where the medication list may have since changed) fall back
+    // for other days (where the medication list may have since changed) fall back
     // to however many doses were actually logged that day.
     const dayExpected = totalMeds > 0 ? totalMeds : dayLogs.length;
     const rate = dayExpected > 0 ? Math.min(100, Math.round((dayTaken / dayExpected) * 100)) : 0;
-    // JS getDay(): 0=Sunday..6=Saturday → Persian week starts on Saturday
-    const persianIndex = (d.getDay() + 1) % 7;
     return {
-      name: PERSIAN_WEEKDAYS[persianIndex],
+      name: PERSIAN_WEEKDAYS[weekdayOffset],
       adherence: rate,
       taken: dayTaken,
       total: dayExpected
     };
   });
-
-  const daysWithData = weeklyData.filter(d => d.total > 0).length;
-  const averageAdherence = daysWithData > 0
-    ? Math.round(weeklyData.reduce((sum, d) => sum + d.adherence, 0) / daysWithData)
-    : 0;
-
-  const handleSpeakReport = () => {
-    speakPersian(`گزارش عملکرد داروتو: امروز ${takenToday} از ${totalMeds} نوبت مصرف شده است. میانگین پایبندی شما ${averageAdherence} درصد است. وضعیت شما ${healthRank}.`);
-  };
 
   return (
     <div className="w-full max-w-3xl mx-auto py-4 px-3 sm:px-4 pb-24 space-y-6">
@@ -84,14 +65,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
             مشاهده نمودار پایبندی به درمان، آمار مصرف روزانه و وضعیت منظم بودن
           </p>
         </div>
-
-        <button
-          onClick={handleSpeakReport}
-          className="hidden sm:flex items-center gap-1.5 px-4 py-2 bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded-2xl font-bold text-sm hover:scale-105 transition-transform shrink-0"
-        >
-          <Volume2 className="w-5 h-5" />
-          <span>خواندن صوتی گزارش</span>
-        </button>
       </div>
 
       {/* TODAY SUMMARY HERO CARD */}
@@ -130,38 +103,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
         </div>
       </div>
 
-      {/* STATS BADGES */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        <div className="bg-white/40 dark:bg-slate-900/50 backdrop-blur-xl p-5 rounded-[32px] border border-white/50 dark:border-slate-700/50 shadow-xl flex items-center gap-3.5">
-          <div className="p-3 bg-purple-100 dark:bg-purple-950/60 text-purple-600 rounded-2xl shadow-xs">
-            <TrendingUp className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block">میانگین پایبندی هفتگی</span>
-            <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white">
-              {toPersianNumbers(averageAdherence)}٪
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-white/40 dark:bg-slate-900/50 backdrop-blur-xl p-5 rounded-[32px] border border-white/50 dark:border-slate-700/50 shadow-xl flex items-center gap-3.5">
-          <div className="p-3 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 rounded-2xl shadow-xs">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block">تعداد نوبت موفق</span>
-            <span className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white">
-              {toPersianNumbers(totalTakenCount)} نوبت
-            </span>
-          </div>
-        </div>
-      </div>
-
       {/* WEEKLY RECHARTS BAR CHART */}
       <div className="bg-white/40 dark:bg-slate-900/50 backdrop-blur-xl rounded-[32px] p-6 border border-white/50 dark:border-slate-700/50 shadow-xl">
         <div className="flex items-center justify-between mb-6">
           <h3 className="font-black text-slate-800 dark:text-slate-100 text-base sm:text-lg flex items-center gap-2">
-            <span>📊 نمودار پایبندی به مصرف در ۷ روز گذشته</span>
+            <span>📊 نمودار پایبندی به مصرف در هفته جاری</span>
           </h3>
           <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1 rounded-full">
             هدف استاندارد: بالای ۹۰٪

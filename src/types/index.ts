@@ -22,6 +22,7 @@ export interface Medication {
   familyMemberId: string;
   notes?: string;
   instructions?: string; // e.g. "بعد از غذا با یک لیوان آب کامل"
+  reason?: string; // e.g. "گلودرد" — why the medication is being taken
   photoUrl?: string; // Base64 or image URL of medication
   createdAt: string;
   scheduleStartAt?: string; // ISO datetime — when the user chose for the dosing schedule to start counting
@@ -75,6 +76,7 @@ export type NavigationTab =
   | 'today' 
   | 'medications' 
   | 'reports'
+  | 'interactions'
   | 'add';
 
 export type FontSize = 'small' | 'medium' | 'large';

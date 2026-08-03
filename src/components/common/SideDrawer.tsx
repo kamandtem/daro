@@ -3,6 +3,7 @@ import {
   Home, 
   Pill, 
   BarChart3,
+  ShieldAlert,
   Moon, 
   Sun, 
   Send, 
@@ -109,7 +110,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-end animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-start animate-in fade-in duration-200">
       {/* Backdrop */}
       <div 
         className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm transition-opacity" 
@@ -120,7 +121,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
           flush to the right edge horizontally. Height follows its own content
           instead of being stretched, so there's no leftover empty space. */}
       <div 
-        className="relative w-[78vw] max-w-[300px] max-h-[85vh] bg-[#F0FDF4]/95 dark:bg-slate-900 shadow-2xl flex flex-col overflow-hidden z-10 p-3 rounded-[28px] border border-white/40 dark:border-slate-800 animate-in slide-in-from-right duration-300"
+        className="relative w-[85vw] max-w-[340px] max-h-[88vh] bg-[#F0FDF4]/95 dark:bg-slate-900 shadow-2xl flex flex-col overflow-hidden z-10 p-4 rounded-[28px] border border-white/40 dark:border-slate-800 animate-in slide-in-from-right duration-300"
         style={{
           transform: `translateX(${dragX}px)`,
           opacity: Math.max(0.3, 1 - dragX / 300),
@@ -159,8 +160,8 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
             {/* Profile Avatar (Centered) */}
             <div className="flex flex-col items-center text-center">
               <div className="relative mb-1.5">
-                <div className="w-12 h-12 rounded-full p-0.5 bg-gradient-to-tr from-teal-400 via-emerald-400 to-cyan-300 shadow-lg flex items-center justify-center">
-                  <div className="w-full h-full rounded-full bg-teal-600 flex items-center justify-center text-white text-lg font-bold border-2 border-white dark:border-slate-800 shadow-inner overflow-hidden">
+                <div className="w-14 h-14 rounded-full p-0.5 bg-gradient-to-tr from-teal-400 via-emerald-400 to-cyan-300 shadow-lg flex items-center justify-center">
+                  <div className="w-full h-full rounded-full bg-teal-600 flex items-center justify-center text-white text-xl font-bold border-2 border-white dark:border-slate-800 shadow-inner overflow-hidden">
                     {userAvatarUrl ? (
                       <img src={userAvatarUrl} alt={userName} className="w-full h-full object-cover" />
                     ) : (
@@ -177,7 +178,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
               </div>
 
               {/* User Name & Subtitle */}
-              <h3 className="font-black text-slate-800 dark:text-white text-sm tracking-tight">
+              <h3 className="font-black text-slate-800 dark:text-white text-base tracking-tight">
                 {userName}
               </h3>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
@@ -240,15 +241,15 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                 onSelectTab('today');
                 onClose();
               }}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-2xl transition-all font-bold text-sm ${
+              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all font-bold text-[15px] ${
                 currentTab === 'today'
                   ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-lg shadow-teal-500/30'
                   : 'bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <div className={`p-1.5 rounded-lg ${currentTab === 'today' ? 'bg-white/20' : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600'}`}>
-                  <Home className="w-4 h-4" />
+                <div className={`p-2 rounded-lg ${currentTab === 'today' ? 'bg-white/20' : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600'}`}>
+                  <Home className="w-[18px] h-[18px]" />
                 </div>
                 <span>داشبورد اصلی (خانه)</span>
               </div>
@@ -259,15 +260,15 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                 onSelectTab('medications');
                 onClose();
               }}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-2xl transition-all font-bold text-sm ${
+              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all font-bold text-[15px] ${
                 currentTab === 'medications'
                   ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-lg shadow-teal-500/30'
                   : 'bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <div className={`p-1.5 rounded-lg ${currentTab === 'medications' ? 'bg-white/20' : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600'}`}>
-                  <Pill className="w-4 h-4" />
+                <div className={`p-2 rounded-lg ${currentTab === 'medications' ? 'bg-white/20' : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600'}`}>
+                  <Pill className="w-[18px] h-[18px]" />
                 </div>
                 <span>مدیریت داروها</span>
               </div>
@@ -278,17 +279,36 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                 onSelectTab('reports');
                 onClose();
               }}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-2xl transition-all font-bold text-sm ${
+              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all font-bold text-[15px] ${
                 currentTab === 'reports'
                   ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-lg shadow-teal-500/30'
                   : 'bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <div className={`p-1.5 rounded-lg ${currentTab === 'reports' ? 'bg-white/20' : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600'}`}>
-                  <BarChart3 className="w-4 h-4" />
+                <div className={`p-2 rounded-lg ${currentTab === 'reports' ? 'bg-white/20' : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600'}`}>
+                  <BarChart3 className="w-[18px] h-[18px]" />
                 </div>
                 <span>گزارشات و تاریخچه</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                onSelectTab('interactions');
+                onClose();
+              }}
+              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all font-bold text-[15px] ${
+                currentTab === 'interactions'
+                  ? 'bg-gradient-to-r from-rose-500 to-orange-500 text-white shadow-lg shadow-rose-500/30'
+                  : 'bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <div className={`p-2 rounded-lg ${currentTab === 'interactions' ? 'bg-white/20' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600'}`}>
+                  <ShieldAlert className="w-[18px] h-[18px]" />
+                </div>
+                <span>تداخلات دارویی</span>
               </div>
             </button>
           </div>

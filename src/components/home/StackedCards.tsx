@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Medication, DoseLog, DoseStatus } from '../../types';
 import { toPersianNumbers } from '../../utils/persian';
-import { Check, Clock, AlertTriangle, Pill, CheckCircle2 } from 'lucide-react';
+import { Check, Clock, AlertTriangle, Pill, Droplet, Syringe, Pipette, Bandage, CheckCircle2 } from 'lucide-react';
 
 interface StackedCardsProps {
   medications: Medication[];
@@ -15,8 +15,18 @@ interface StackedCardsProps {
   onConsumePriority?: () => void;
 }
 
-const formEmoji = (form: Medication['form']) =>
-  form === 'قرص' ? '💊' : form === 'شربت' ? '💧' : form === 'آمپول' ? '💉' : form === 'پماد' ? '🧴' : '💧';
+// Same icon set used in the add-medication wizard's type picker / medications list,
+// so a medication's icon looks identical everywhere in the app (no emoji here).
+const formIcon = (form: Medication['form']): React.ElementType => {
+  switch (form) {
+    case 'قرص': return Pill;
+    case 'شربت': return Droplet;
+    case 'آمپول': return Syringe;
+    case 'قطره': return Pipette;
+    case 'پماد': return Bandage;
+    default: return Pill;
+  }
+};
 
 export const StackedCards: React.FC<StackedCardsProps> = ({
   medications,
@@ -226,8 +236,11 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
                 <div className="absolute top-4 left-4 w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center shadow-sm">
                   <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
                 </div>
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-400/70 to-teal-300/70 flex items-center justify-center text-xl shadow-sm shrink-0">
-                  {formEmoji(med.form)}
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-400/70 to-teal-300/70 flex items-center justify-center shadow-sm shrink-0 text-white">
+                  {(() => {
+                    const Icon = formIcon(med.form);
+                    return <Icon className="w-5 h-5" strokeWidth={2.25} />;
+                  })()}
                 </div>
                 <div className="min-w-0">
                   <span className="font-bold text-slate-700 dark:text-slate-200 text-xs sm:text-sm truncate block">{med.name}</span>
@@ -274,8 +287,11 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
                         <img src={activeMed.photoUrl} alt={activeMed.name} className="w-full h-full object-cover" />
                       </div>
                     ) : (
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-2xl shadow-md text-white shrink-0">
-                        {formEmoji(activeMed.form)}
+                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center shadow-md text-white shrink-0">
+                        {(() => {
+                          const Icon = formIcon(activeMed.form);
+                          return <Icon className="w-6 h-6" strokeWidth={2.25} />;
+                        })()}
                       </div>
                     )}
                     <div className="min-w-0">
@@ -326,6 +342,14 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
                       <span className="text-amber-600 dark:text-amber-400 font-bold shrink-0">دستور:</span>
                       <span className="truncate">{activeMed.instructions}</span>
                     </div>
+                  )}
+
+                  {/* Reason for use — tiny, centered, purely informational; only shown
+                      when the user actually filled it in, and never affects card height. */}
+                  {activeMed.reason && (
+                    <p className="text-center text-[10px] text-slate-400 dark:text-slate-500 font-medium truncate">
+                      علت مصرف: {activeMed.reason}
+                    </p>
                   )}
                 </div>
 

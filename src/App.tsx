@@ -10,6 +10,7 @@ import { StackedCards } from './components/home/StackedCards';
 import { MedicationList } from './components/medications/MedicationList';
 import { AddMedicationWizard } from './components/medications/AddMedicationWizard';
 import { ReportsView } from './components/reports/ReportsView';
+import { InteractionsView } from './components/interactions/InteractionsView';
 import { SettingsView } from './components/settings/SettingsView';
 import { requestNotificationPermissions, syncMedicationNotifications, addNotificationTapListener } from './services/notificationService';
 import { LogOut } from 'lucide-react';
@@ -225,12 +226,10 @@ export default function App() {
   };
 
   const handleDeleteMedication = (medId: string) => {
-    if (confirm('آیا از حذف این دارو اطمینان دارید؟')) {
-      setState(prev => ({
-        ...prev,
-        medications: prev.medications.filter(m => m.id !== medId)
-      }));
-    }
+    setState(prev => ({
+      ...prev,
+      medications: prev.medications.filter(m => m.id !== medId)
+    }));
   };
 
   const handleRefillStock = (medId: string, amount: number) => {
@@ -413,6 +412,10 @@ export default function App() {
             medications={profileMeds}
             logs={profileLogs}
           />
+        )}
+
+        {state.currentTab === 'interactions' && (
+          <InteractionsView />
         )}
 
       </main>
