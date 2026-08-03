@@ -24,6 +24,28 @@ export function toEnglishNumbers(str: string): string {
 }
 
 /**
+ * متن فارسی را برای مقایسه نرمال می‌کند:
+ * - یکسان‌سازی «ي» عربی با «ی» فارسی
+ * - یکسان‌سازی «ك» عربی با «ک» فارسی
+ * - حذف نیم‌فاصله (ZWNJ)، Zero Width Joiner و Zero Width Space
+ * - جمع کردن فاصله‌های اضافه و trim کردن ابتدا/انتها
+ * - lower-case کردن (برای بخش‌های لاتین احتمالی داخل نام)
+ *
+ * این تابع محل مشترک نرمال‌سازی متن فارسی برای کل پروژه است (استفاده‌شده در
+ * src/data/medicationNames.ts و src/data/interactionsData.ts) تا از تکرار
+ * پیاده‌سازی در چند فایل جلوگیری شود.
+ */
+export function normalizePersianText(text: string): string {
+  return text
+    .replace(/\u064A/g, '\u06CC') // ي (Arabic Yeh) -> ی (Persian Yeh)
+    .replace(/\u0643/g, '\u06A9') // ك (Arabic Kaf) -> ک (Persian Kaf)
+    .replace(/[\u200C\u200D\u200B]/g, '') // ZWNJ / ZWJ / ZWSP
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/**
  * Formats a date string into a clean Persian representation
  */
 export function getPersianTodayString(): string {

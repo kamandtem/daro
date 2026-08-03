@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Medication, MedicationForm } from '../../types';
 import { toPersianNumbers } from '../../utils/persian';
-import { Pill, Droplet, Syringe, Pipette, Bandage, AlertTriangle, Plus, Trash2, Pencil, CheckCircle, Search, Filter, Clock, X } from 'lucide-react';
+import { Pill, Droplet, Syringe, Pipette, Bandage, AlertTriangle, Plus, Trash2, Pencil, CheckCircle, Search, Filter, Clock, X, ShieldAlert } from 'lucide-react';
+import { MedicationInteractionCheckModal } from './MedicationInteractionCheckModal';
 
 interface MedicationListProps {
   medications: Medication[];
@@ -36,6 +37,7 @@ export const MedicationList: React.FC<MedicationListProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [filterForm, setFilterForm] = useState<string>('all');
   const [deleteTarget, setDeleteTarget] = useState<Medication | null>(null);
+  const [showInteractionCheck, setShowInteractionCheck] = useState(false);
 
   const filteredMeds = medications.filter(med => {
     const matchesSearch = med.name.toLowerCase().includes(searchTerm.toLowerCase()) || med.notes?.toLowerCase().includes(searchTerm.toLowerCase()) || med.reason?.toLowerCase().includes(searchTerm.toLowerCase());
@@ -59,14 +61,31 @@ export const MedicationList: React.FC<MedicationListProps> = ({
           </p>
         </div>
 
-        <button
-          onClick={onOpenAddWizard}
-          className="flex items-center justify-center gap-2 bg-gradient-to-tr from-emerald-600 via-teal-500 to-blue-600 text-white font-bold rounded-2xl shadow-lg shadow-emerald-500/20 hover:scale-105 active:scale-95 transition-all px-4 py-2.5 text-xs sm:text-sm"
-        >
-          <Plus className="w-5 h-5" />
-          <span>افزودن داروی جدید</span>
-        </button>
+        <div className="flex items-center justify-center gap-2.5 flex-wrap">
+          <button
+            onClick={onOpenAddWizard}
+            className="flex items-center justify-center gap-2 bg-gradient-to-tr from-emerald-600 via-teal-500 to-blue-600 text-white font-bold rounded-2xl shadow-lg shadow-emerald-500/20 hover:scale-105 active:scale-95 transition-all px-4 py-2.5 text-xs sm:text-sm"
+          >
+            <Plus className="w-5 h-5" />
+            <span>افزودن داروی جدید</span>
+          </button>
+
+          <button
+            onClick={() => setShowInteractionCheck(true)}
+            className="flex items-center justify-center gap-2 bg-white/70 dark:bg-slate-900/60 border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 font-bold rounded-2xl shadow-md hover:scale-105 active:scale-95 transition-all px-4 py-2.5 text-xs sm:text-sm"
+          >
+            <ShieldAlert className="w-5 h-5" />
+            <span>بررسی تداخل داروها</span>
+          </button>
+        </div>
       </div>
+
+      {showInteractionCheck && (
+        <MedicationInteractionCheckModal
+          medications={medications}
+          onClose={() => setShowInteractionCheck(false)}
+        />
+      )}
 
       {/* Inventory Alert Notice Box */}
       {lowStockCount > 0 && (

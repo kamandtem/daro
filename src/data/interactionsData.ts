@@ -3,13 +3,19 @@
 // در بین عموم مردم و داروهای پرمصرف پیش می‌آید، نه موارد نادر و کاملاً تخصصی.
 // هدف این بخش، افزایش آگاهی است و جایگزین نظر پزشک یا داروساز نیست.
 
+import { normalizePersianText } from '../utils/persian';
+
 export type InteractionSeverity = 'danger' | 'caution';
 
 export interface DrugInfo {
   id: string;
-  name: string;
-  aliases: string[];
+  name: string; // نام فارسی اصلی (ژنریک)
+  aliases: string[]; // نام‌های تجاری/جایگزین فارسی
   category: string;
+  /** نام انگلیسی/لاتین اصلی (ژنریک بین‌المللی)، در صورت وجود */
+  en?: string;
+  /** نام‌های تجاری/جایگزین انگلیسی، در صورت وجود */
+  enAliases?: string[];
 }
 
 export interface DrugDrugInteraction {
@@ -36,58 +42,105 @@ export interface DrugFoodInteraction {
 // لیست داروهای رایج که در تداخلات زیر به کار رفته‌اند
 // -------------------------------------------------------------------------
 export const DRUGS: DrugInfo[] = [
-  { id: 'warfarin', name: 'وارفارین', aliases: ['کومادین'], category: 'ضدانعقاد خون' },
-  { id: 'aspirin', name: 'آسپرین', aliases: ['آسپیرین', 'ای‌اس‌ای'], category: 'ضددرد و ضدپلاکت' },
-  { id: 'ibuprofen', name: 'ایبوپروفن', aliases: ['بروفن'], category: 'مسکن ضدالتهاب (NSAID)' },
-  { id: 'naproxen', name: 'ناپروکسن', aliases: ['ناپروسین'], category: 'مسکن ضدالتهاب (NSAID)' },
-  { id: 'diclofenac', name: 'دیکلوفناک', aliases: ['ولتارن'], category: 'مسکن ضدالتهاب (NSAID)' },
-  { id: 'ciprofloxacin', name: 'سیپروفلوکساسین', aliases: ['سیپرو'], category: 'آنتی‌بیوتیک (کینولون)' },
-  { id: 'metronidazole', name: 'مترونیدازول', aliases: ['فلاژیل'], category: 'آنتی‌بیوتیک / ضدانگل' },
-  { id: 'tinidazole', name: 'تینیدازول', aliases: [], category: 'ضدانگل' },
-  { id: 'rivaroxaban', name: 'ریواروکسابان', aliases: ['زارلتو'], category: 'ضدانعقاد خون خوراکی' },
-  { id: 'apixaban', name: 'آپیکسابان', aliases: ['الیکوئیس'], category: 'ضدانعقاد خون خوراکی' },
-  { id: 'nitroglycerin', name: 'نیتروگلیسیرین', aliases: ['قرص زیرزبانی قلب'], category: 'گشادکننده عروق قلب' },
-  { id: 'sildenafil', name: 'سیلدنافیل', aliases: ['ویاگرا'], category: 'داروی نعوظ' },
-  { id: 'tadalafil', name: 'تادالافیل', aliases: ['سیالیس'], category: 'داروی نعوظ' },
-  { id: 'vardenafil', name: 'واردنافیل', aliases: ['لویترا'], category: 'داروی نعوظ' },
-  { id: 'tramadol', name: 'ترامادول', aliases: [], category: 'مسکن اپیوئیدی' },
-  { id: 'sertraline', name: 'سرترالین', aliases: ['زولوفت'], category: 'ضدافسردگی (SSRI)' },
-  { id: 'fluoxetine', name: 'فلوکستین', aliases: ['پروزاک'], category: 'ضدافسردگی (SSRI)' },
-  { id: 'paroxetine', name: 'پاروکستین', aliases: [], category: 'ضدافسردگی (SSRI)' },
-  { id: 'phenelzine', name: 'فنلزین', aliases: ['مهارکننده مونوآمین‌اکسیداز', 'MAOI'], category: 'ضدافسردگی (MAOI)' },
-  { id: 'alprazolam', name: 'آلپرازولام', aliases: ['زاناکس'], category: 'آرام‌بخش (بنزودیازپین)' },
-  { id: 'diazepam', name: 'دیازپام', aliases: ['والیوم'], category: 'آرام‌بخش (بنزودیازپین)' },
-  { id: 'morphine', name: 'مورفین', aliases: [], category: 'مسکن اپیوئیدی قوی' },
-  { id: 'codeine', name: 'کدئین', aliases: [], category: 'مسکن اپیوئیدی / ضدسرفه' },
-  { id: 'clarithromycin', name: 'کلاریترومایسین', aliases: [], category: 'آنتی‌بیوتیک (ماکرولید)' },
-  { id: 'erythromycin', name: 'اریترومایسین', aliases: [], category: 'آنتی‌بیوتیک (ماکرولید)' },
-  { id: 'simvastatin', name: 'سیمواستاتین', aliases: ['زوکور'], category: 'کاهنده کلسترول (استاتین)' },
-  { id: 'atorvastatin', name: 'آتورواستاتین', aliases: ['لیپیتور'], category: 'کاهنده کلسترول (استاتین)' },
-  { id: 'digoxin', name: 'دیگوکسین', aliases: ['لانوکسین'], category: 'داروی قلبی' },
-  { id: 'amiodarone', name: 'آمیودارون', aliases: ['کوردارون'], category: 'ضدآریتمی قلب' },
-  { id: 'spironolactone', name: 'اسپیرونولاکتون', aliases: ['آلداکتون'], category: 'دیورتیک نگه‌دارنده پتاسیم' },
-  { id: 'captopril', name: 'کاپتوپریل', aliases: [], category: 'داروی فشار خون (ACE inhibitor)' },
-  { id: 'enalapril', name: 'انالاپریل', aliases: [], category: 'داروی فشار خون (ACE inhibitor)' },
-  { id: 'lithium', name: 'لیتیوم', aliases: [], category: 'تثبیت‌کننده خلق' },
-  { id: 'hydrochlorothiazide', name: 'هیدروکلروتیازید', aliases: ['قرص ادرارآور'], category: 'دیورتیک' },
-  { id: 'furosemide', name: 'فوروزماید', aliases: ['لازیکس'], category: 'دیورتیک قوی' },
-  { id: 'methotrexate', name: 'متوترکسات', aliases: [], category: 'داروی روماتیسم / سرطان' },
-  { id: 'tamsulosin', name: 'تامسولوسین', aliases: ['فلوماکس'], category: 'داروی بزرگی پروستات' },
-  { id: 'amlodipine', name: 'آملودیپین', aliases: ['نورواسک'], category: 'داروی فشار خون (مسدودکننده کانال کلسیم)' },
-  { id: 'doxycycline', name: 'داکسی‌سایکلین', aliases: [], category: 'آنتی‌بیوتیک (تتراسایکلین)' },
-  { id: 'tetracycline', name: 'تتراسایکلین', aliases: [], category: 'آنتی‌بیوتیک' },
-  { id: 'levothyroxine', name: 'لووتیروکسین', aliases: ['لتروکس', 'یوتیروکس'], category: 'داروی تیروئید' },
-  { id: 'zolpidem', name: 'زولپیدم', aliases: ['استیلنوکس'], category: 'قرص خواب' },
-  { id: 'diphenhydramine', name: 'دیفن‌هیدرامین', aliases: ['بنادریل'], category: 'آنتی‌هیستامین خواب‌آور' },
-  { id: 'metformin', name: 'متفورمین', aliases: ['گلوکوفاژ'], category: 'داروی دیابت' },
-  { id: 'isotretinoin', name: 'ایزوترتینوئین', aliases: ['آکوتان', 'راکوتان'], category: 'داروی آکنه' },
-  { id: 'acetaminophen', name: 'استامینوفن', aliases: ['پاراستامول', 'تایلنول'], category: 'مسکن و تب‌بر' },
-  { id: 'bupropion', name: 'بوپروپیون', aliases: ['ولبوترین'], category: 'ضدافسردگی / ترک سیگار' },
-  { id: 'sumatriptan', name: 'سوماتریپتان', aliases: ['ایمیترکس'], category: 'داروی میگرن' },
-  { id: 'rifampin', name: 'ریفامپین', aliases: [], category: 'آنتی‌بیوتیک ضدسل' },
-  { id: 'birth_control', name: 'قرص ضدبارداری ترکیبی', aliases: ['ال‌دی', 'قرص ضدحاملگی'], category: 'پیشگیری از بارداری' },
-  { id: 'theophylline', name: 'تئوفیلین', aliases: [], category: 'داروی تنفسی / آسم' },
-  { id: 'iron_supplement', name: 'مکمل آهن', aliases: ['فروس سولفات', 'قرص آهن'], category: 'مکمل' },
+  { id: 'warfarin', name: 'وارفارین', aliases: ['کومادین'], category: 'ضدانعقاد خون', en: 'Warfarin', enAliases: ['Coumadin'] },
+  { id: 'aspirin', name: 'آسپرین', aliases: ['آسپیرین', 'ای‌اس‌ای'], category: 'ضددرد و ضدپلاکت', en: 'Aspirin', enAliases: ['ASA'] },
+  { id: 'ibuprofen', name: 'ایبوپروفن', aliases: ['بروفن'], category: 'مسکن ضدالتهاب (NSAID)', en: 'Ibuprofen', enAliases: ['Brufen'] },
+  { id: 'naproxen', name: 'ناپروکسن', aliases: ['ناپروسین'], category: 'مسکن ضدالتهاب (NSAID)', en: 'Naproxen', enAliases: ['Naprosyn'] },
+  { id: 'diclofenac', name: 'دیکلوفناک', aliases: ['ولتارن'], category: 'مسکن ضدالتهاب (NSAID)', en: 'Diclofenac', enAliases: ['Voltaren'] },
+  { id: 'ciprofloxacin', name: 'سیپروفلوکساسین', aliases: ['سیپرو'], category: 'آنتی‌بیوتیک (کینولون)', en: 'Ciprofloxacin', enAliases: ['Cipro'] },
+  { id: 'metronidazole', name: 'مترونیدازول', aliases: ['فلاژیل'], category: 'آنتی‌بیوتیک / ضدانگل', en: 'Metronidazole', enAliases: ['Flagyl'] },
+  { id: 'tinidazole', name: 'تینیدازول', aliases: [], category: 'ضدانگل', en: 'Tinidazole' },
+  { id: 'rivaroxaban', name: 'ریواروکسابان', aliases: ['زارلتو'], category: 'ضدانعقاد خون خوراکی', en: 'Rivaroxaban', enAliases: ['Xarelto'] },
+  { id: 'apixaban', name: 'آپیکسابان', aliases: ['الیکوئیس'], category: 'ضدانعقاد خون خوراکی', en: 'Apixaban', enAliases: ['Eliquis'] },
+  { id: 'nitroglycerin', name: 'نیتروگلیسیرین', aliases: ['قرص زیرزبانی قلب'], category: 'گشادکننده عروق قلب', en: 'Nitroglycerin' },
+  { id: 'sildenafil', name: 'سیلدنافیل', aliases: ['ویاگرا'], category: 'داروی نعوظ', en: 'Sildenafil', enAliases: ['Viagra'] },
+  { id: 'tadalafil', name: 'تادالافیل', aliases: ['سیالیس'], category: 'داروی نعوظ', en: 'Tadalafil', enAliases: ['Cialis'] },
+  { id: 'vardenafil', name: 'واردنافیل', aliases: ['لویترا'], category: 'داروی نعوظ', en: 'Vardenafil', enAliases: ['Levitra'] },
+  { id: 'tramadol', name: 'ترامادول', aliases: [], category: 'مسکن اپیوئیدی', en: 'Tramadol' },
+  { id: 'sertraline', name: 'سرترالین', aliases: ['زولوفت'], category: 'ضدافسردگی (SSRI)', en: 'Sertraline', enAliases: ['Zoloft'] },
+  { id: 'fluoxetine', name: 'فلوکستین', aliases: ['پروزاک'], category: 'ضدافسردگی (SSRI)', en: 'Fluoxetine', enAliases: ['Prozac'] },
+  { id: 'paroxetine', name: 'پاروکستین', aliases: [], category: 'ضدافسردگی (SSRI)', en: 'Paroxetine' },
+  { id: 'phenelzine', name: 'فنلزین', aliases: ['مهارکننده مونوآمین‌اکسیداز', 'MAOI'], category: 'ضدافسردگی (MAOI)', en: 'Phenelzine', enAliases: ['MAOI'] },
+  { id: 'alprazolam', name: 'آلپرازولام', aliases: ['زاناکس'], category: 'آرام‌بخش (بنزودیازپین)', en: 'Alprazolam', enAliases: ['Xanax'] },
+  { id: 'diazepam', name: 'دیازپام', aliases: ['والیوم'], category: 'آرام‌بخش (بنزودیازپین)', en: 'Diazepam', enAliases: ['Valium'] },
+  { id: 'morphine', name: 'مورفین', aliases: [], category: 'مسکن اپیوئیدی قوی', en: 'Morphine' },
+  { id: 'codeine', name: 'کدئین', aliases: [], category: 'مسکن اپیوئیدی / ضدسرفه', en: 'Codeine' },
+  { id: 'clarithromycin', name: 'کلاریترومایسین', aliases: [], category: 'آنتی‌بیوتیک (ماکرولید)', en: 'Clarithromycin' },
+  { id: 'erythromycin', name: 'اریترومایسین', aliases: [], category: 'آنتی‌بیوتیک (ماکرولید)', en: 'Erythromycin' },
+  { id: 'simvastatin', name: 'سیمواستاتین', aliases: ['زوکور'], category: 'کاهنده کلسترول (استاتین)', en: 'Simvastatin', enAliases: ['Zocor'] },
+  { id: 'atorvastatin', name: 'آتورواستاتین', aliases: ['لیپیتور'], category: 'کاهنده کلسترول (استاتین)', en: 'Atorvastatin', enAliases: ['Lipitor'] },
+  { id: 'digoxin', name: 'دیگوکسین', aliases: ['لانوکسین'], category: 'داروی قلبی', en: 'Digoxin', enAliases: ['Lanoxin'] },
+  { id: 'amiodarone', name: 'آمیودارون', aliases: ['کوردارون'], category: 'ضدآریتمی قلب', en: 'Amiodarone', enAliases: ['Cordarone'] },
+  { id: 'spironolactone', name: 'اسپیرونولاکتون', aliases: ['آلداکتون'], category: 'دیورتیک نگه‌دارنده پتاسیم', en: 'Spironolactone', enAliases: ['Aldactone'] },
+  { id: 'captopril', name: 'کاپتوپریل', aliases: [], category: 'داروی فشار خون (ACE inhibitor)', en: 'Captopril' },
+  { id: 'enalapril', name: 'انالاپریل', aliases: [], category: 'داروی فشار خون (ACE inhibitor)', en: 'Enalapril' },
+  { id: 'lithium', name: 'لیتیوم', aliases: [], category: 'تثبیت‌کننده خلق', en: 'Lithium' },
+  { id: 'hydrochlorothiazide', name: 'هیدروکلروتیازید', aliases: ['قرص ادرارآور'], category: 'دیورتیک', en: 'Hydrochlorothiazide', enAliases: ['HCTZ'] },
+  { id: 'furosemide', name: 'فوروزماید', aliases: ['لازیکس'], category: 'دیورتیک قوی', en: 'Furosemide', enAliases: ['Lasix'] },
+  { id: 'methotrexate', name: 'متوترکسات', aliases: [], category: 'داروی روماتیسم / سرطان', en: 'Methotrexate' },
+  { id: 'tamsulosin', name: 'تامسولوسین', aliases: ['فلوماکس'], category: 'داروی بزرگی پروستات', en: 'Tamsulosin', enAliases: ['Flomax'] },
+  { id: 'amlodipine', name: 'آملودیپین', aliases: ['نورواسک'], category: 'داروی فشار خون (مسدودکننده کانال کلسیم)', en: 'Amlodipine', enAliases: ['Norvasc'] },
+  { id: 'doxycycline', name: 'داکسی‌سایکلین', aliases: [], category: 'آنتی‌بیوتیک (تتراسایکلین)', en: 'Doxycycline' },
+  { id: 'tetracycline', name: 'تتراسایکلین', aliases: [], category: 'آنتی‌بیوتیک', en: 'Tetracycline' },
+  { id: 'levothyroxine', name: 'لووتیروکسین', aliases: ['لتروکس', 'یوتیروکس'], category: 'داروی تیروئید', en: 'Levothyroxine', enAliases: ['Letrox', 'Eutirox'] },
+  { id: 'zolpidem', name: 'زولپیدم', aliases: ['استیلنوکس'], category: 'قرص خواب', en: 'Zolpidem', enAliases: ['Ambien'] },
+  { id: 'diphenhydramine', name: 'دیفن‌هیدرامین', aliases: ['بنادریل'], category: 'آنتی‌هیستامین خواب‌آور', en: 'Diphenhydramine', enAliases: ['Benadryl'] },
+  { id: 'metformin', name: 'متفورمین', aliases: ['گلوکوفاژ'], category: 'داروی دیابت', en: 'Metformin', enAliases: ['Glucophage'] },
+  { id: 'isotretinoin', name: 'ایزوترتینوئین', aliases: ['آکوتان', 'راکوتان'], category: 'داروی آکنه', en: 'Isotretinoin', enAliases: ['Accutane'] },
+  { id: 'acetaminophen', name: 'استامینوفن', aliases: ['پاراستامول', 'تایلنول'], category: 'مسکن و تب‌بر', en: 'Acetaminophen', enAliases: ['Paracetamol', 'Tylenol'] },
+  { id: 'bupropion', name: 'بوپروپیون', aliases: ['ولبوترین'], category: 'ضدافسردگی / ترک سیگار', en: 'Bupropion', enAliases: ['Wellbutrin'] },
+  { id: 'sumatriptan', name: 'سوماتریپتان', aliases: ['ایمیترکس'], category: 'داروی میگرن', en: 'Sumatriptan', enAliases: ['Imitrex'] },
+  { id: 'rifampin', name: 'ریفامپین', aliases: [], category: 'آنتی‌بیوتیک ضدسل', en: 'Rifampin', enAliases: ['Rifampicin'] },
+  { id: 'birth_control', name: 'قرص ضدبارداری ترکیبی', aliases: ['ال‌دی', 'قرص ضدحاملگی'], category: 'پیشگیری از بارداری', en: 'Combined Oral Contraceptive' },
+  { id: 'theophylline', name: 'تئوفیلین', aliases: [], category: 'داروی تنفسی / آسم', en: 'Theophylline' },
+
+  // ===== داروهای فشار خون اضافه‌شده برای پوشش تداخل مکمل پتاسیم =====
+  { id: 'losartan', name: 'لوزارتان', aliases: ['کوزار'], category: 'داروی فشار خون (ARB)', en: 'Losartan', enAliases: ['Cozaar'] },
+  { id: 'valsartan', name: 'والسارتان', aliases: ['دیووان'], category: 'داروی فشار خون (ARB)', en: 'Valsartan', enAliases: ['Diovan'] },
+
+  // ===== دارو‌های اضافه‌شده برای پوشش تداخل ویتامین B6 و اسید فولیک =====
+  { id: 'levodopa', name: 'لوودوپا', aliases: ['سینمت', 'لوودوپا کاربی‌دوپا'], category: 'داروی پارکینسون', en: 'Levodopa', enAliases: ['Sinemet', 'Levodopa-Carbidopa'] },
+  { id: 'chloramphenicol', name: 'کلرامفنیکل', aliases: [], category: 'آنتی‌بیوتیک', en: 'Chloramphenicol' },
+  { id: 'phenytoin', name: 'فنی‌توئین', aliases: [], category: 'ضدتشنج (صرع)', en: 'Phenytoin' },
+  { id: 'carbamazepine', name: 'کاربامازپین', aliases: ['تگرتول'], category: 'ضدتشنج / تثبیت‌کننده خلق', en: 'Carbamazepine', enAliases: ['Tegretol'] },
+  { id: 'valproate', name: 'والپروات سدیم', aliases: ['دپاکین'], category: 'ضدتشنج / تثبیت‌کننده خلق', en: 'Sodium Valproate', enAliases: ['Depakine'] },
+
+  // ===== مکمل‌های پرمصرف — هر ماده مؤثره یک رکورد، برندهای مختلف فقط alias =====
+  {
+    id: 'iron_supplement', name: 'مکمل آهن',
+    aliases: ['فروس سولفات', 'قرص آهن', 'فروفورت', 'فروفولیک', 'فروگلوبین', 'آیروفیکس', 'فیفول', 'فروسانول'],
+    category: 'مکمل', en: 'Iron', enAliases: ['Ferrous Sulfate']
+  },
+  {
+    id: 'calcium_supplement', name: 'مکمل کلسیم',
+    aliases: ['استئوکر', 'کلسیم D', 'کلسی‌مکس', 'کلسیم سیترات', 'کلسیم پلاس', 'کلسیم ویتامین D'],
+    category: 'مکمل', en: 'Calcium', enAliases: ['Osteocare']
+  },
+  {
+    id: 'zinc_supplement', name: 'مکمل زینک',
+    aliases: ['زینک پلاس', 'زینکوویت', 'زینک سولفات', 'زینک یوروویتال', 'زینک آپوویتال', 'زینک هلث اید'],
+    category: 'مکمل', en: 'Zinc', enAliases: ['Zinc Sulfate']
+  },
+  {
+    id: 'magnesium_vitamin_b6', name: 'منیزیم + ویتامین B6',
+    aliases: ['منیزیم B6', 'مگنیفورت', 'مگترا', 'منیزیم یوروویتال', 'منیزیم آپوویتال', 'منیزیم هلث اید'],
+    category: 'مکمل (منیزیم و ویتامین B6)', en: 'Magnesium + Vitamin B6', enAliases: ['Magnesium B6']
+  },
+  {
+    id: 'vitamin_d3_supplement', name: 'ویتامین D3',
+    aliases: ['ویتامین D3 دانا', 'ویتامین D3 یوروویتال', 'ویتامین D3 آپوویتال', 'ویتامین D3 هلث اید', 'ویتامین D3 نیچرز پلنتی', 'پرل ویتامین D3'],
+    category: 'مکمل', en: 'Vitamin D3', enAliases: ['Cholecalciferol']
+  },
+  {
+    id: 'vitamin_b_complex', name: 'ویتامین‌های گروه B (B کمپلکس)',
+    aliases: ['نوروبیون', 'ب کمپلکس یوروویتال', 'ب کمپلکس آپوویتال', 'ب کمپلکس هلث اید', 'ب کمپلکس نیچرز پلنتی', 'ب کمپلکس دانا', 'ویتامین ب۱۲', 'اسید فولیک'],
+    category: 'مکمل ویتامین‌های گروه B (شامل B12 و اسید فولیک)', en: 'Vitamin B Complex', enAliases: ['Neurobion', 'Vitamin B12', 'Folic Acid']
+  },
+  {
+    id: 'potassium_supplement', name: 'مکمل پتاسیم',
+    aliases: ['کلرید پتاسیم', 'قرص پتاسیم'],
+    category: 'مکمل', en: 'Potassium', enAliases: ['Potassium Chloride']
+  },
 ];
 
 // -------------------------------------------------------------------------
@@ -246,6 +299,92 @@ export const DRUG_DRUG_INTERACTIONS: DrugDrugInteraction[] = [
     summary: 'افزایش خواب‌آلودگی و کاهش هوشیاری',
     description: 'آنتی‌هیستامین خواب‌آور در کنار بنزودیازپین، خواب‌آلودگی و کاهش تمرکز را تشدید کرده و خطر افتادن یا حوادث را بالا می‌برد.',
     advice: 'از رانندگی یا انجام کارهای نیازمند هوشیاری پس از مصرف هم‌زمان خودداری کنید.' },
+
+  // ===== تداخلات مکمل‌های رایج (آهن، کلسیم، زینک، منیزیم، ویتامین‌های گروه B، پتاسیم) =====
+  { id: 'dd39', a: 'iron_supplement', b: 'levothyroxine', severity: 'caution',
+    summary: 'کاهش جذب داروی تیروئید',
+    description: 'مکمل آهن می‌تواند جذب لووتیروکسین از روده را کاهش دهد و کنترل تیروئید را مختل کند.',
+    advice: 'حداقل ۴ ساعت بین مصرف مکمل آهن و لووتیروکسین فاصله بگذارید.' },
+  { id: 'dd40', a: 'calcium_supplement', b: 'levothyroxine', severity: 'caution',
+    summary: 'کاهش جذب داروی تیروئید',
+    description: 'کلسیم موجود در مکمل با لووتیروکسین ترکیب شده و جذب آن را کاهش می‌دهد.',
+    advice: 'مصرف مکمل کلسیم و لووتیروکسین را با فاصله زمانی از هم انجام دهید.' },
+  { id: 'dd41', a: 'magnesium_vitamin_b6', b: 'levothyroxine', severity: 'caution',
+    summary: 'کاهش احتمالی جذب داروی تیروئید',
+    description: 'منیزیم ممکن است جذب لووتیروکسین را کمی کاهش دهد.',
+    advice: 'بین مصرف مکمل منیزیم و لووتیروکسین فاصله زمانی رعایت شود.' },
+  { id: 'dd42', a: 'iron_supplement', b: 'doxycycline', severity: 'caution',
+    summary: 'کاهش جذب آنتی‌بیوتیک',
+    description: 'آهن به داکسی‌سایکلین متصل شده و جذب این آنتی‌بیوتیک از روده را کاهش می‌دهد.',
+    advice: 'دارو را با فاصله چند ساعته از مکمل آهن مصرف کنید.' },
+  { id: 'dd43', a: 'iron_supplement', b: 'ciprofloxacin', severity: 'caution',
+    summary: 'کاهش جذب آنتی‌بیوتیک',
+    description: 'آهن جذب سیپروفلوکساسین را کاهش می‌دهد؛ برای اثربخشی کامل دارو باید فاصله رعایت شود.',
+    advice: 'مکمل آهن را با فاصله از سیپروفلوکساسین مصرف کنید.' },
+  { id: 'dd44', a: 'calcium_supplement', b: 'doxycycline', severity: 'caution',
+    summary: 'کاهش جذب آنتی‌بیوتیک',
+    description: 'کلسیم موجود در مکمل با داکسی‌سایکلین ترکیب شده و جذب دارو را کاهش می‌دهد.',
+    advice: 'بین مصرف مکمل کلسیم و داکسی‌سایکلین فاصله چند ساعته بگذارید.' },
+  { id: 'dd45', a: 'calcium_supplement', b: 'ciprofloxacin', severity: 'caution',
+    summary: 'کاهش جذب آنتی‌بیوتیک',
+    description: 'کلسیم مکمل با سیپروفلوکساسین ترکیب شده و جذب آن را کم می‌کند.',
+    advice: 'دارو را با فاصله از مکمل کلسیم مصرف کنید.' },
+  { id: 'dd46', a: 'calcium_supplement', b: 'iron_supplement', severity: 'caution',
+    summary: 'کاهش جذب متقابل',
+    description: 'کلسیم و آهن در روده برای جذب رقابت می‌کنند؛ مصرف هم‌زمان جذب هر دو را کاهش می‌دهد.',
+    advice: 'بهتر است این دو مکمل هم‌زمان مصرف نشوند و با فاصله از هم خورده شوند.' },
+  { id: 'dd47', a: 'zinc_supplement', b: 'iron_supplement', severity: 'caution',
+    summary: 'کاهش جذب متقابل',
+    description: 'زینک و آهن نیز در جذب روده‌ای با هم رقابت دارند و مصرف هم‌زمان اثربخشی هر دو را کم می‌کند.',
+    advice: 'بهتر است این دو مکمل با فاصله زمانی از هم مصرف شوند.' },
+  { id: 'dd48', a: 'zinc_supplement', b: 'calcium_supplement', severity: 'caution',
+    summary: 'کاهش جذب متقابل',
+    description: 'کلسیم می‌تواند جذب زینک را کاهش دهد؛ بهتر است این دو مکمل هم‌زمان مصرف نشوند.',
+    advice: 'با فاصله زمانی از یکدیگر مصرف شوند.' },
+  { id: 'dd49', a: 'potassium_supplement', b: 'spironolactone', severity: 'danger',
+    summary: 'خطر افزایش خطرناک پتاسیم خون',
+    description: 'اسپیرونولاکتون پتاسیم بدن را نگه می‌دارد؛ افزودن مکمل پتاسیم می‌تواند سطح آن را به حد خطرناک (هایپرکالمی) برساند.',
+    advice: 'بدون تجویز و پایش مستقیم پزشک، مکمل پتاسیم را با اسپیرونولاکتون مصرف نکنید.' },
+  { id: 'dd50', a: 'potassium_supplement', b: 'losartan', severity: 'danger',
+    summary: 'خطر افزایش خطرناک پتاسیم خون',
+    description: 'داروهای ARB مانند لوزارتان پتاسیم را در بدن بالا می‌برند؛ ترکیب با مکمل پتاسیم خطر هایپرکالمی جدی ایجاد می‌کند.',
+    advice: 'مصرف مکمل پتاسیم در کنار لوزارتان فقط با نظر و پایش پزشک انجام شود.' },
+  { id: 'dd51', a: 'potassium_supplement', b: 'valsartan', severity: 'danger',
+    summary: 'خطر افزایش خطرناک پتاسیم خون',
+    description: 'والسارتان نیز مانند سایر داروهای ARB پتاسیم خون را بالا می‌برد و ترکیب آن با مکمل پتاسیم خطرناک است.',
+    advice: 'بدون هماهنگی با پزشک، مکمل پتاسیم را با والسارتان مصرف نکنید.' },
+  { id: 'dd52', a: 'magnesium_vitamin_b6', b: 'levodopa', severity: 'danger',
+    summary: 'کاهش اثر داروی پارکینسون',
+    description: 'ویتامین B6 موجود در این مکمل متابولیسم لوودوپا را در بدن افزایش داده و می‌تواند اثر درمانی آن را به‌طور محسوس کم کند.',
+    advice: 'مصرف مکمل‌های حاوی ویتامین B6 در کنار لوودوپا (به‌خصوص بدون کاربی‌دوپا) باید حتماً با نظر پزشک باشد.' },
+  { id: 'dd53', a: 'magnesium_vitamin_b6', b: 'phenytoin', severity: 'caution',
+    summary: 'تغییر احتمالی اثر داروی ضدتشنج',
+    description: 'ویتامین B6 در دوزهای بالا ممکن است سطح خونی برخی داروهای ضدتشنج مانند فنی‌توئین را تحت تأثیر قرار دهد.',
+    advice: 'مصرف مکمل B6 در کنار داروهای ضدتشنج را با پزشک یا داروساز در میان بگذارید.' },
+  { id: 'dd54', a: 'magnesium_vitamin_b6', b: 'carbamazepine', severity: 'caution',
+    summary: 'تغییر احتمالی اثر داروی ضدتشنج',
+    description: 'ویتامین B6 ممکن است در کنار کاربامازپین اثر یا سطح خونی دارو را کمی تغییر دهد.',
+    advice: 'در صورت مصرف طولانی‌مدت مکمل B6، پزشک را از داروی ضدتشنج مطلع کنید.' },
+  { id: 'dd55', a: 'magnesium_vitamin_b6', b: 'valproate', severity: 'caution',
+    summary: 'تغییر احتمالی اثر داروی ضدتشنج',
+    description: 'ویتامین B6 ممکن است در کنار والپروات سدیم اثر دارو را کمی تحت تأثیر قرار دهد.',
+    advice: 'مصرف هم‌زمان را با پزشک یا داروساز در میان بگذارید.' },
+  { id: 'dd56', a: 'vitamin_b_complex', b: 'chloramphenicol', severity: 'danger',
+    summary: 'کاهش پاسخ درمانی ویتامین B12',
+    description: 'کلرامفنیکل می‌تواند پاسخ بدن به درمان با ویتامین B12 (موجود در این مکمل) را در کم‌خونی کاهش دهد.',
+    advice: 'در صورت درمان کم‌خونی با ویتامین B12، پزشک را از مصرف کلرامفنیکل مطلع کنید.' },
+  { id: 'dd57', a: 'vitamin_b_complex', b: 'phenytoin', severity: 'caution',
+    summary: 'کاهش سطح اسید فولیک',
+    description: 'فنی‌توئین می‌تواند سطح اسید فولیک بدن (موجود در این مکمل) را کاهش دهد؛ کمبود فولات در مصرف طولانی‌مدت محتمل است.',
+    advice: 'پزشک ممکن است سطح اسید فولیک را در طول درمان طولانی‌مدت پایش کند.' },
+  { id: 'dd58', a: 'vitamin_b_complex', b: 'carbamazepine', severity: 'caution',
+    summary: 'کاهش سطح اسید فولیک',
+    description: 'کاربامازپین نیز مانند سایر داروهای ضدتشنج می‌تواند سطح اسید فولیک بدن را در مصرف طولانی‌مدت کاهش دهد.',
+    advice: 'در صورت مصرف طولانی‌مدت، وضعیت فولات با پزشک بررسی شود.' },
+  { id: 'dd59', a: 'vitamin_b_complex', b: 'valproate', severity: 'caution',
+    summary: 'کاهش سطح اسید فولیک',
+    description: 'والپروات سدیم ممکن است سطح اسید فولیک را کاهش دهد؛ این موضوع به‌ویژه در بارداری اهمیت دارد.',
+    advice: 'در صورت بارداری یا مصرف طولانی‌مدت، سطح فولات را با پزشک پیگیری کنید.' },
 ];
 
 // -------------------------------------------------------------------------
@@ -340,6 +479,10 @@ export const DRUG_FOOD_INTERACTIONS: DrugFoodInteraction[] = [
     summary: 'کاهش قابل‌توجه جذب آهن',
     description: 'ترکیبات موجود در چای و قهوه (تانن‌ها) به آهن متصل شده و جذب آن از روده را به‌شدت کاهش می‌دهند.',
     advice: 'مکمل آهن را با آب ساده مصرف کنید و حدود یک ساعت با چای یا قهوه فاصله بگذارید.' },
+  { id: 'df26', drug: 'iron_supplement', item: 'لبنیات (شیر، ماست، پنیر)', severity: 'caution',
+    summary: 'کاهش جذب آهن',
+    description: 'کلسیم موجود در لبنیات جذب آهن از روده را کاهش می‌دهد.',
+    advice: 'مکمل آهن را با فاصله از لبنیات مصرف کنید، ترجیحاً با آب ساده و معده نسبتاً خالی.' },
   { id: 'df23', drug: 'isotretinoin', item: 'مکمل ویتامین A', severity: 'danger',
     summary: 'خطر مسمومیت با ویتامین A',
     description: 'ایزوترتینوئین خود مشتق ویتامین A است؛ مصرف هم‌زمان مکمل ویتامین A می‌تواند علائم مسمومیت مانند سردرد شدید و آسیب کبدی ایجاد کند.',
@@ -361,12 +504,43 @@ export function getDrugById(id: string): DrugInfo | undefined {
   return DRUGS.find(d => d.id === id);
 }
 
+/**
+ * جست‌وجوی دارو در دیتابیس تداخلات — هم روی نام/alias های فارسی (با نرمال‌سازی متن
+ * فارسی برای مقاومت در برابر ي/ی، ك/ک، نیم‌فاصله و غیره) و هم روی نام/alias های
+ * انگلیسی (case-insensitive) انجام می‌شود. هم تطابق پیشوندی و هم تطابق شامل‌بودن
+ * (substring) در نظر گرفته می‌شود؛ نتایج پیشوندی اولویت بالاتری دارند.
+ */
 export function searchDrugs(query: string): DrugInfo[] {
   const q = query.trim();
   if (!q) return DRUGS;
-  return DRUGS.filter(d =>
-    d.name.includes(q) || d.aliases.some(a => a.includes(q))
-  );
+
+  const normQ = normalizePersianText(q);
+  const enQ = q.toLowerCase();
+
+  const prefixMatches: DrugInfo[] = [];
+  const containsMatches: DrugInfo[] = [];
+
+  for (const d of DRUGS) {
+    const faCandidates = [d.name, ...d.aliases].map(normalizePersianText);
+    const enCandidates = [d.en, ...(d.enAliases ?? [])]
+      .filter((v): v is string => Boolean(v))
+      .map(v => v.toLowerCase());
+
+    const isPrefix =
+      faCandidates.some(c => c.startsWith(normQ)) ||
+      enCandidates.some(c => c.startsWith(enQ));
+    const isContains =
+      faCandidates.some(c => c.includes(normQ)) ||
+      enCandidates.some(c => c.includes(enQ));
+
+    if (isPrefix) {
+      prefixMatches.push(d);
+    } else if (isContains) {
+      containsMatches.push(d);
+    }
+  }
+
+  return [...prefixMatches, ...containsMatches];
 }
 
 export interface DrugInteractionResult {

@@ -30,11 +30,11 @@ const QUICK_PICK_IDS = [
   'metronidazole', 'sildenafil', 'simvastatin', 'levothyroxine', 'aspirin'
 ];
 
-interface ResultRowProps {
+export interface ResultRowProps {
   result: DrugInteractionResult;
 }
 
-const ResultRow: React.FC<ResultRowProps> = ({ result }) => {
+export const ResultRow: React.FC<ResultRowProps> = ({ result }) => {
   const [expanded, setExpanded] = useState(false);
   const isDanger = result.severity === 'danger';
 

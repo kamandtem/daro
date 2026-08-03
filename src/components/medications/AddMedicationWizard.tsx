@@ -5,6 +5,7 @@ import { Pill, Droplet, Syringe, Pipette, Bandage, Package, Plus, X, CheckCircle
 import { CylinderTimePicker, computeIntervalTimes, computeIntervalTimesFromClock, computeWeekdaySchedule } from '../common/CylinderTimePicker';
 import { WheelPicker, WheelPickerItem } from '../common/WheelPicker';
 import { resizeImageFile } from '../../utils/image';
+import { searchMedicationNames, MedicationNameEntry } from '../../data/medicationNames';
 
 interface AddMedicationWizardProps {
   onAddMedication: (med: Medication) => void;
@@ -84,6 +85,11 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
   const [isFrequencyOpen, setIsFrequencyOpen] = useState(false);
   const frequencyRef = useRef<HTMLDivElement>(null);
 
+  // Medication name autocomplete (offline suggestion list, prefix-matched)
+  const [nameSuggestions, setNameSuggestions] = useState<MedicationNameEntry[]>([]);
+  const [isNameSuggestOpen, setIsNameSuggestOpen] = useState(false);
+  const nameSuggestRef = useRef<HTMLDivElement>(null);
+
   // Repeat pattern fine-tuning (used by the "هر چند ساعت" / "روزهای هفته" schedule modes)
   const [intervalHours, setIntervalHours] = useState<number>(editMedication?.customIntervalHours ?? 8);
   const [intervalDays, setIntervalDays] = useState<number>(1);
@@ -139,6 +145,36 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Close medication-name suggestion dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (nameSuggestRef.current && !nameSuggestRef.current.contains(e.target as Node)) {
+        setIsNameSuggestOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Update the offline autocomplete suggestions as the user types the medication name
+  const handleNameChange = (value: string) => {
+    setName(value);
+    if (!value.trim()) {
+      setNameSuggestions([]);
+      setIsNameSuggestOpen(false);
+      return;
+    }
+    const results = searchMedicationNames(value);
+    setNameSuggestions(results);
+    setIsNameSuggestOpen(results.length > 0);
+  };
+
+  const selectNameSuggestion = (entry: MedicationNameEntry) => {
+    setName(entry.fa);
+    setNameSuggestions([]);
+    setIsNameSuggestOpen(false);
+  };
 
   const forms: { id: MedicationForm; label: string; icon: React.ElementType }[] = [
     { id: 'قرص', label: 'قرص', icon: Pill },
@@ -314,14 +350,46 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
               <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300 mb-2">
                 ۱. نام دارو:
               </label>
-              <input
-                type="text"
-                required
-                placeholder="نام دارو را تایپ کنید..."
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl font-bold text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500 transition-colors text-sm"
-              />
+              <div className="relative" ref={nameSuggestRef}>
+                <input
+                  type="text"
+                  required
+                  placeholder="نام دارو را تایپ کنید..."
+                  value={name}
+                  autoComplete="off"
+                  onChange={(e) => handleNameChange(e.target.value)}
+                  onFocus={() => {
+                    if (nameSuggestions.length > 0) setIsNameSuggestOpen(true);
+                  }}
+                  className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl font-bold text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500 transition-colors text-sm"
+                />
+
+                {isNameSuggestOpen && nameSuggestions.length > 0 && (
+                  <div className="absolute z-20 top-full mt-2 w-full max-h-64 overflow-y-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl animate-in fade-in zoom-in-95 duration-150 origin-top">
+                    {nameSuggestions.map((entry, idx) => (
+                      <button
+                        key={`${entry.fa}-${idx}`}
+                        type="button"
+                        onClick={() => selectNameSuggestion(entry)}
+                        className="w-full flex flex-col gap-1 px-4 py-2.5 text-right hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors border-b border-slate-100 dark:border-slate-800 last:border-b-0 first:rounded-t-2xl last:rounded-b-2xl"
+                      >
+                        <span className="flex items-center justify-between gap-3">
+                          <span className="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300 truncate">
+                            {entry.fa}
+                          </span>
+                          <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 shrink-0" dir="ltr">
+                            {entry.en}
+                          </span>
+                        </span>
+                        {/* کاربرد اصلی دارو — با همان الگوی برچسب کاربردی بخش تداخلات */}
+                        <span className="text-[11px] font-semibold text-teal-600 dark:text-teal-400 truncate">
+                          {entry.use}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             <div>
