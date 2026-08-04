@@ -161,16 +161,16 @@ export const ClockFacePicker: React.FC<ClockFacePickerProps> = ({ hour, minute, 
       <svg
         ref={svgRef}
         viewBox={`0 0 ${SIZE} ${SIZE}`}
-        className="mx-auto block w-full max-w-[260px] touch-none"
+        className="mx-auto block w-full max-w-[190px] touch-none"
         style={{ touchAction: 'none' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
-        <circle cx={CENTER} cy={CENTER} r={OUTER_R + 24} fill="#0f172a" />
+        <circle cx={CENTER} cy={CENTER} r={OUTER_R + 24} fill="#94a3b8" />
 
-        {mode === 'hour' && <circle cx={CENTER} cy={CENTER} r={RING_SPLIT_R} fill="none" stroke="#1e293b" strokeWidth={1} />}
+        {mode === 'hour' && <circle cx={CENTER} cy={CENTER} r={RING_SPLIT_R} fill="none" stroke="#64748b" strokeWidth={1} />}
 
         {/* عقربه */}
         <line x1={CENTER} y1={CENTER} x2={handEnd.x} y2={handEnd.y} stroke="#14b8a6" strokeWidth={2.5} strokeLinecap="round" />
@@ -187,7 +187,7 @@ export const ClockFacePicker: React.FC<ClockFacePickerProps> = ({ hour, minute, 
                   textAnchor="middle"
                   dominantBaseline="central"
                   className="pointer-events-none"
-                  fill={n.selected ? '#ffffff' : '#e2e8f0'}
+                  fill={n.selected ? '#ffffff' : '#1e293b'}
                   fontSize={15}
                   fontWeight={700}
                 >
@@ -204,7 +204,7 @@ export const ClockFacePicker: React.FC<ClockFacePickerProps> = ({ hour, minute, 
                   textAnchor="middle"
                   dominantBaseline="central"
                   className="pointer-events-none"
-                  fill={n.selected ? '#ffffff' : '#94a3b8'}
+                  fill={n.selected ? '#ffffff' : '#334155'}
                   fontSize={12}
                   fontWeight={700}
                 >
@@ -224,7 +224,7 @@ export const ClockFacePicker: React.FC<ClockFacePickerProps> = ({ hour, minute, 
                   textAnchor="middle"
                   dominantBaseline="central"
                   className="pointer-events-none"
-                  fill={n.selected ? '#ffffff' : '#e2e8f0'}
+                  fill={n.selected ? '#ffffff' : '#1e293b'}
                   fontSize={15}
                   fontWeight={700}
                 >
@@ -232,8 +232,10 @@ export const ClockFacePicker: React.FC<ClockFacePickerProps> = ({ hour, minute, 
                 </text>
               </g>
             ))}
-            {/* نقطه‌ی دقیق روی عقربه — برای دقیقه‌هایی که روی گام ۵تایی نیستند */}
-            <circle cx={knobCenter.x} cy={knobCenter.y} r={5} fill="#14b8a6" />
+            {/* نقطه‌ی دقیق روی عقربه — فقط وقتی دقیقه روی گام ۵تایی نباشد نمایش داده
+                می‌شود، تا روی رقمِ عددهای دقیقه (که دقیقاً روی همین موقعیت‌های ۵تایی
+                هستند) نیفتد و خواندنشان را مانع نشود. */}
+            {minute % 5 !== 0 && <circle cx={knobCenter.x} cy={knobCenter.y} r={4} fill="#14b8a6" />}
           </>
         )}
 

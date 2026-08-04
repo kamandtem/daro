@@ -33,7 +33,7 @@ export function isDoseSlotResolvedToday(medId: string, slotIndex: number, doseLo
 }
 
 /** آخرین لاگ امروز برای یک جایگاه زمانی مشخص (هر وضعیتی، از جمله snoozed) —
- *  برای نمایش شمارش‌معکوس/تعویق در UI. doseLogs همیشه با جدیدترین اول ذخیره
+ *  برای نمایش وضعیت «بعداً» در UI. doseLogs همیشه با جدیدترین اول ذخیره
  *  می‌شه، پس اولین match همون آخرین لاگ ثبت‌شده‌ست. */
 export function findTodaySlotLog(medId: string, slotIndex: number, doseLogs: DoseLog[], todayStr: string): DoseLog | undefined {
   return doseLogs.find(l => l.medId === medId && (l.slotIndex ?? 0) === slotIndex && l.date === todayStr);
@@ -135,8 +135,7 @@ export interface DoseWindow {
 }
 
 /** با توجه به «الان»، دوزی که فعلاً سررسید شده (نزدیک‌ترین زمان در گذشته یا
- *  همین لحظه از med.times) و بازه‌ی ددلاینش رو برمی‌گردونه — دقیقاً همون
- *  الگوی timestamp که برای snoozeUntil در StackedCards.tsx استفاده می‌شه. */
+ *  همین لحظه از med.times) و بازه‌ی ددلاینش رو برمی‌گردونه. */
 export function computeCurrentDoseWindow(med: Medication, now: Date = new Date()): DoseWindow {
   const times = med.times && med.times.length > 0 ? med.times : ['۰۸:۰۰'];
   const rawMinutes = times.map(parseTimeToMinutes);

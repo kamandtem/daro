@@ -234,6 +234,13 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
   }, [debouncedNameQuery]);
 
   const selectNameSuggestion = (entry: MedicationCatalogEntry) => {
+    // انتخاب یک پیشنهاد یعنی دیگر «تایپ فعال» در جریان نیست؛ این فلگ را همین‌جا
+    // خاموش می‌کنیم تا وقتی nameQuery چند خط پایین‌تر روی entry.fa ست می‌شود و
+    // debouncedNameQuery با ۲۰۰ میلی‌ثانیه تأخیر به همین مقدار می‌رسد، افکت
+    // جست‌وجو دوباره کاتالوگ را اسکن نکند و لیست پیشنهادها را از نو باز نکند —
+    // قبلاً همین باعث می‌شد کاربر برای بستن واقعی لیست، مجبور شود دوباره تایید
+    // کند.
+    hasTypedNameRef.current = false;
     setName(entry.fa);
     setNameQuery(entry.fa);
     setCatalogId(entry.id);
@@ -393,7 +400,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-      <div className="bg-white/85 dark:bg-slate-900/90 backdrop-blur-2xl border border-white/60 dark:border-slate-800 rounded-[40px] shadow-2xl w-full max-w-xl max-h-[90vh] overflow-hidden relative flex flex-col">
+      <div className="bg-white/85 dark:bg-slate-900/90 backdrop-blur-2xl border border-white/60 dark:border-slate-800 rounded-[26px] shadow-2xl w-full max-w-xl max-h-[90vh] overflow-hidden relative flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-slate-100 dark:border-slate-800 shrink-0">
           <div className="flex items-center gap-2.5">

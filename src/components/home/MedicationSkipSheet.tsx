@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { SkipReason } from '../../types';
 import {
   X,
@@ -7,7 +8,8 @@ import {
   AlarmClockOff,
   Frown,
   Stethoscope,
-  PackageX
+  PackageX,
+  Search
 } from 'lucide-react';
 
 interface MedicationSkipSheetProps {
@@ -56,7 +58,7 @@ export const MedicationSkipSheet: React.FC<MedicationSkipSheetProps> = ({
 
   const selected = REASONS.find(r => r.id === reason);
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[80] flex items-end justify-center animate-in fade-in duration-200"
       onClick={onClose}
@@ -64,9 +66,14 @@ export const MedicationSkipSheet: React.FC<MedicationSkipSheetProps> = ({
       {/* بقیه‌ی صفحه بلر می‌شود */}
       <div className="absolute inset-0 bg-slate-900/55 backdrop-blur-md" />
 
+      {/*
+        سیت به‌جای چسبیدن به لبه‌ی پایین صفحه، با یک فاصله (pb) از پایین شناور
+        می‌ماند تا زیر نوار ناوبری شناور پایین (Navigation.tsx: bottom-4 + ارتفاعش)
+        قایم نشود؛ به همین خاطر هر چهار گوشه‌اش هم گرد است، نه فقط بالا.
+      */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-t-[36px] shadow-2xl border-t border-white/60 dark:border-slate-800 max-h-[85vh] overflow-y-auto animate-in slide-in-from-bottom duration-300"
+        className="relative w-full max-w-md mx-3 sm:mx-4 mb-[calc(6.75rem+env(safe-area-inset-bottom))] bg-white dark:bg-slate-900 rounded-[32px] shadow-2xl shadow-slate-900/25 dark:shadow-black/50 ring-1 ring-black/5 dark:border dark:border-slate-800 max-h-[75vh] overflow-y-auto animate-in slide-in-from-bottom duration-300"
       >
         {/* دستگیره */}
         <div className="flex justify-center pt-3 pb-1">
@@ -74,7 +81,7 @@ export const MedicationSkipSheet: React.FC<MedicationSkipSheetProps> = ({
         </div>
 
         {/* هدر: بازگشت (فقط داخل صفحه‌ی جزئیات) + بستن */}
-        <div className="flex items-center justify-between px-5 sm:px-6 pt-2 pb-2">
+        <div className="flex items-center justify-between px-5 sm:px-6 pt-1 pb-1">
           {reason ? (
             <button
               type="button"
@@ -97,15 +104,32 @@ export const MedicationSkipSheet: React.FC<MedicationSkipSheetProps> = ({
           </button>
         </div>
 
+        {/* برند: عنوان مشکی «برنامه داروتو» + نشان سبز «بررسی علت»، زیرش
+            زیرعنوان خاکستری «یادآور دارو» — الگو از کارت مرجع (عنوان مشکی +
+            نشان سبز POPULAR بالای کارت، زیرنویس خاکستری زیرش). */}
+        {!reason && (
+          <div className="px-5 sm:px-6 pb-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-black text-slate-900 dark:text-white text-base sm:text-lg">
+                برنامه داروتو
+              </h2>
+              <span className="flex items-center gap-1 shrink-0 bg-gradient-to-r from-teal-500 to-emerald-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm shadow-emerald-500/30">
+                <Search className="w-3 h-3" strokeWidth={2.5} />
+                بررسی علت
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 font-medium mt-0.5">
+              یادآور دارو
+            </p>
+          </div>
+        )}
+
         <div className="px-5 sm:px-6 pb-8">
           {!reason ? (
             <>
-              <h3 className="font-black text-slate-800 dark:text-white text-base sm:text-lg text-center mb-1">
+              <h3 className="font-black text-slate-800 dark:text-white text-base sm:text-lg text-center mb-5">
                 چرا این دارو را مصرف نکردید؟
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 text-center mb-5 truncate">
-                {medName}
-              </p>
 
               <div className="space-y-2.5">
                 {REASONS.map((r) => (
@@ -209,6 +233,7 @@ export const MedicationSkipSheet: React.FC<MedicationSkipSheetProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

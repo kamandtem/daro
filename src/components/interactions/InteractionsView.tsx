@@ -344,8 +344,6 @@ const BrowseAllSection: React.FC = () => {
 
   return (
     <div className="space-y-2.5">
-      <span className="text-[11px] font-bold text-slate-400 px-1 block">یا در کل لیست رایج‌ترین تداخلات جست‌وجو کنید</span>
-
       {/* Danger accordion */}
       <div className="rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/60 dark:bg-rose-950/20 overflow-hidden">
         <button

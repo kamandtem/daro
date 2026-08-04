@@ -73,22 +73,15 @@ export const computeWeekdaySchedule = (intervalDays: number): { upcoming: string
   return { upcoming, allDays: Array.from(uniqueDays) };
 };
 
-// Curated, clinically-common repeat intervals for the "هر چند ساعت" pattern —
-// replaces the old free 0.5–12h half-hour wheel as the default choice, since in
-// practice almost nobody needs anything outside these values for a home/outpatient
-// reminder app. The fine-grained wheel below is now only shown behind "دلخواه" for
-// the rare exception.
+// Curated, clinically-common repeat intervals for the "هر چند ساعت" pattern — در
+// عمل تقریباً هیچ‌کس به بازه‌ای خارج از این مقادیر برای یادآور خانگی/سرپایی نیاز
+// ندارد؛ همین مقادیر مستقیماً روی چرخ/رول انتخاب زمان قرار می‌گیرند.
 const CURATED_INTERVAL_HOURS = [2, 3, 4, 6, 8, 12];
 
-// 0.5h .. 12h in half-hour steps — only used for the "دلخواه" (custom) sub-picker now.
-const intervalHourItems: WheelPickerItem[] = Array.from({ length: 24 }, (_, i) => {
-  const v = (i + 1) * 0.5;
-  const isWhole = Number.isInteger(v);
-  return {
-    value: v,
-    label: isWhole ? toPersianNumbers(v) : toPersianNumbers(v.toFixed(1))
-  };
-});
+const intervalHourItems: WheelPickerItem[] = CURATED_INTERVAL_HOURS.map(v => ({
+  value: v,
+  label: toPersianNumbers(v)
+}));
 
 const intervalDayItems: WheelPickerItem[] = [1, 2, 3].map(v => ({
   value: v,
@@ -141,14 +134,7 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
   const [hour, setHour] = useState<number>(initial?.h ?? 9);
   const [minute, setMinute] = useState<number>(initial?.m ?? 0);
 
-  // "هر چند ساعت": کاربر یا یکی از بازه‌های رایج پزشکی رو با یک لمس انتخاب می‌کنه،
-  // یا «دلخواه» رو می‌زنه تا چرخ ساعتِ دقیق (نیم‌ساعت به نیم‌ساعت) باز بشه. اگه مقدار
-  // فعلی از قبل یکی از بازه‌های رایج نبود (مثلاً موقع ویرایش یک داروی قدیمی‌تر)،
-  // حالت دلخواه به‌صورت پیش‌فرض باز می‌مونه تا مقدارش گم نشه.
-  const [isCustomInterval, setIsCustomInterval] = useState<boolean>(
-    !CURATED_INTERVAL_HOURS.includes(intervalHours)
-  );
-
+  // "هر چند ساعت": کاربر بازه را از روی چرخ/رول بازه‌های رایج پزشکی انتخاب می‌کند.
   const addCurrentClockTime = () => {
     const timeStr = `${toPersianNumbers(hour.toString().padStart(2, '0'))}:${toPersianNumbers(minute.toString().padStart(2, '0'))}`;
     onAddTime(timeStr);
@@ -185,49 +171,10 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
           هر <span className="text-teal-600 dark:text-teal-400">{toPersianNumbers(isWhole ? intervalHours : intervalHours.toFixed(1))}</span> ساعت
         </p>
 
-        {/* Curated common intervals — one tap, no wheel-scrolling needed for the vast
-            majority of doses. */}
-        <div className="flex flex-wrap gap-2 justify-center">
-          {CURATED_INTERVAL_HOURS.map(h => {
-            const active = !isCustomInterval && intervalHours === h;
-            return (
-              <button
-                key={h}
-                type="button"
-                onClick={() => {
-                  setIsCustomInterval(false);
-                  onChangeIntervalHours(h);
-                }}
-                className={`px-4 py-2 rounded-2xl text-sm font-bold border transition-all ${
-                  active
-                    ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white border-transparent shadow-md'
-                    : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-300'
-                }`}
-              >
-                هر {toPersianNumbers(h)} ساعت
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setIsCustomInterval(true)}
-            className={`px-4 py-2 rounded-2xl text-sm font-bold border transition-all ${
-              isCustomInterval
-                ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white border-transparent shadow-md'
-                : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-300'
-            }`}
-          >
-            دلخواه
-          </button>
+        {/* بازه‌های رایج پزشکی روی چرخ/رول — یک اسکرول ساده، بدون نیاز به دکمه‌های جدا. */}
+        <div className="flex items-center justify-center">
+          <WheelPicker items={intervalHourItems} value={intervalHours} onChange={onChangeIntervalHours} loop />
         </div>
-
-        {/* Fine-grained (نیم‌ساعت به نیم‌ساعت) wheel — فقط برای موارد خاص که هیچ‌کدام
-            از بازه‌های رایج بالا مناسب نبود. */}
-        {isCustomInterval && (
-          <div className="flex items-center justify-center mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/70">
-            <WheelPicker items={intervalHourItems} value={intervalHours} onChange={onChangeIntervalHours} loop />
-          </div>
-        )}
 
         <AddedTurnsRow>
           {preview.map((t, i) => (
@@ -278,7 +225,7 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
           </div>
         ) : (
           <p className="text-center text-[11px] font-bold text-amber-600 dark:text-amber-400 pt-3 mt-1 border-t border-slate-200/70 dark:border-slate-700/70">
-            هنوز ساعتی اضافه نشده — بعد از تنظیم ساعت گرد، دکمهٔ «افزودن این زمان» را بزنید.
+            هنوز ساعتی اضافه نشده — بعد از تنظیم ساعت، دکمهٔ «افزودن این زمان» را بزنید.
           </p>
         )}
 
@@ -325,7 +272,7 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
           </div>
         ) : (
           <p className="text-center text-[11px] font-bold text-amber-600 dark:text-amber-400 pt-3 mt-1 border-t border-slate-200/70 dark:border-slate-700/70">
-            هنوز ساعتی اضافه نشده — بعد از تنظیم ساعت گرد، دکمهٔ «افزودن این زمان» را بزنید.
+            هنوز ساعتی اضافه نشده — بعد از تنظیم ساعت، دکمهٔ «افزودن این زمان» را بزنید.
           </p>
         )}
 
@@ -361,7 +308,7 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
           ))
         ) : (
           <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
-            هنوز ساعتی اضافه نشده — بعد از تنظیم ساعت گرد، دکمهٔ «افزودن این زمان» را بزنید.
+            هنوز ساعتی اضافه نشده — بعد از تنظیم ساعت، دکمهٔ «افزودن این زمان» را بزنید.
           </span>
         )}
       </AddedTurnsRow>

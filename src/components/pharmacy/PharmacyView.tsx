@@ -10,9 +10,6 @@ interface PharmacyViewProps {
   onAddToMyMeds: (entry: MedicationCatalogEntry) => void;
 }
 
-// چند دسته‌ی پرکاربرد برای مرور سریع بدون تایپ
-const CATEGORY_SHORTCUTS = ['مسکن', 'فشار خون', 'دیابت', 'آنتی‌بیوتیک', 'مکمل', 'تیروئید'];
-
 export const PharmacyView: React.FC<PharmacyViewProps> = ({ onAddToMyMeds }) => {
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebouncedValue(query, 200);
@@ -52,7 +49,7 @@ export const PharmacyView: React.FC<PharmacyViewProps> = ({ onAddToMyMeds }) => 
       </div>
 
       {/* Search box */}
-      <div className="relative mb-3">
+      <div className="relative mb-5">
         <Search className="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2" />
         <input
           type="text"
@@ -71,21 +68,6 @@ export const PharmacyView: React.FC<PharmacyViewProps> = ({ onAddToMyMeds }) => 
           </button>
         )}
       </div>
-
-      {/* Category shortcuts — only shown while the search box is empty */}
-      {!query && (
-        <div className="flex items-center gap-2 flex-wrap mb-4">
-          {CATEGORY_SHORTCUTS.map(cat => (
-            <button
-              key={cat}
-              onClick={() => setQuery(cat)}
-              className="px-3 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors"
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* Results list */}
       <div className="space-y-2">

@@ -24,10 +24,11 @@ const FONT_SIZE_CLASS: Record<FontSize, string> = {
   large: 'text-lg'
 };
 
-// مدت زمانی که با زدن «بعداً» یک کارت به عقب صف می‌ره (صرفاً ترتیب نمایش در
-// StackedCards؛ ربطی به سیستم ددلاین/یادآورهای سه‌گانه‌ی بخش ۳ نداره).
-const LATER_REORDER_MS = 5 * 60 * 1000;
-
+// «بعداً» یک کارت را در صف خانه به عقب می‌برد — این کاملاً به انتخاب خود
+// کاربر است و هیچ تایمر ثابتی (مثل ۵ دقیقه‌ی قبلی) ندارد که خودکار کارت را
+// برگرداند؛ کارت تا وقتی کاربر خودش اقدام دیگری کند (یا دیگر کارتی جلوترش
+// نمانده باشد) همان‌جا ته صف می‌ماند. ربطی به سیستم ددلاین/یادآورهای سه‌گانه‌ی
+// بخش ۳ ندارد — آن سیستم کاملاً مستقل و بر اساس زمان واقعی دوز اجرا می‌شود.
 // چند وقت یک‌بار وضعیت دوزهای در انتظار رو با ددلاینشون مقایسه می‌کنیم تا
 // «missed» به‌موقع (و بدون نیاز به رفرش) ثبت بشه.
 const MISSED_CHECK_INTERVAL_MS = 30 * 1000;
@@ -199,11 +200,11 @@ export default function App() {
 
   // Handles both card actions from StackedCards: «مصرف شد» (status: 'taken') و
   // «بعداً» (status: 'snoozed'). نقش «بعداً» عمداً محدوده به همین دو کار:
-  // (۱) کارت رو در صف خانه به عقب می‌بره (snoozeUntil پایین‌تر، رفتار فعلی در
-  // StackedCards)، (۲) یک لاگ با وضعیت 'snoozed' ثبت می‌کنه (برای گزارش‌گیری،
-  // بخش ۵). هیچ کدوم این‌ها به‌عنوان «resolved» شناخته نمی‌شن (نگاه کن به
-  // isDoseSlotResolvedToday در utils/doseSchedule.ts)، پس «بعداً» زدن هیچ
-  // تاثیری روی زمان‌بندی سه‌گانه‌ی نوتیفیکیشن نداره — فقط 'taken'/'skipped'/
+  // (۱) کارت رو در صف خانه به عقب می‌بره (به‌صورت دائم، نه با تایمر — رفتار
+  // فعلی در StackedCards)، (۲) یک لاگ با وضعیت 'snoozed' ثبت می‌کنه (برای
+  // گزارش‌گیری، بخش ۵). هیچ کدوم این‌ها به‌عنوان «resolved» شناخته نمی‌شن (نگاه
+  // کن به isDoseSlotResolvedToday در utils/doseSchedule.ts)، پس «بعداً» زدن
+  // هیچ تاثیری روی زمان‌بندی سه‌گانه‌ی نوتیفیکیشن نداره — فقط 'taken'/'skipped'/
   // 'missed' (این آخری خودکار، توسط checkMissedDoses) اون‌ها رو کنسل و برای
   // فردا reschedule می‌کنن. `slotIndex` مشخص می‌کنه دقیقاً کدوم وعده (صبح/
   // ظهر/شب و...) این اقدام مربوط بهشه — همین فیلده که باعث می‌شه ثبت یک وعده
@@ -225,8 +226,7 @@ export default function App() {
       actualTime: new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }),
       status,
       date: new Date().toISOString().split('T')[0],
-      familyMemberId: 'me',
-      ...(status === 'snoozed' ? { snoozeUntil: new Date(Date.now() + LATER_REORDER_MS).toISOString() } : {})
+      familyMemberId: 'me'
     };
 
     let updatedMeds = state.medications;
@@ -567,6 +567,7 @@ export default function App() {
             medications={profileMeds.filter(m => m.isActive)}
             logs={profileLogs}
             onUpdateStatus={handleUpdateDoseStatus}
+            userName={state.userName}
             priorityMedId={priorityMedId}
             onConsumePriority={() => setPriorityMedId(null)}
             showGestureTutorial={!state.hasSeenCardGestureTutorial}

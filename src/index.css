@@ -78,6 +78,20 @@
   animation: pulse-glow 3s infinite ease-in-out;
 }
 
+/* Slow ping — همان جلوه‌ی حلقه‌ی باز/محوشونده‌ی animate-ping پیش‌فرض تیلویند،
+   اما به‌جای تکرار پیوسته و سریع، فقط یک‌بار در هر چرخه (هر ۱۰ ثانیه) چشمک
+   می‌زند: بیشتر زمان بی‌حرکت و نامرئی می‌ماند و فقط در انتهای چرخه یک ضربان
+   سریع نشان می‌دهد. برای دکمه‌ی شناور «افزودن دارو» استفاده می‌شود. */
+@keyframes slow-ping {
+  0%, 80% { transform: scale(1); opacity: 0; }
+  85% { transform: scale(1); opacity: 0.5; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+.animate-slow-ping {
+  animation: slow-ping 10s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
 /* Recharts draws a focus/selection outline (an orange box) around its SVG when the
    chart gains focus after a tap — disabled per-chart via `accessibilityLayer={false}`,
    this is just a safety net so no stray outline can ever show through. */

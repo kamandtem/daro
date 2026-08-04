@@ -38,4 +38,16 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Android 13+: required to show notifications at all; requested at runtime
+         via LocalNotifications.requestPermissions() in notificationService.ts -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Android 12+: without this, scheduled dose-time alarms silently become
+         inexact (can drift by many minutes) — medication reminders must not drift. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+    <!-- Explicit even though most devices grant it by default; needed for the
+         vibration pattern on the reminder notification channel. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 </manifest>

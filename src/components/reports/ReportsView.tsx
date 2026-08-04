@@ -2,7 +2,7 @@ import React from 'react';
 import { Medication, DoseLog } from '../../types';
 import { toPersianNumbers, PERSIAN_WEEKDAYS } from '../../utils/persian';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, AreaChart, Area, CartesianGrid } from 'recharts';
-import { BarChart3, Calendar, CheckCircle2, XCircle, BellOff } from 'lucide-react';
+import { BarChart3, Calendar, CheckCircle2, XCircle, BellOff, TrendingUp } from 'lucide-react';
 
 interface ReportsViewProps {
   medications: Medication[];
@@ -74,7 +74,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
       <div className="flex flex-col items-center text-center gap-3">
         <div>
           <h2 className="font-black text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2 text-xl sm:text-2xl">
-            <BarChart3 className="w-6 h-6 text-purple-600 dark:text-purple-400" />
+            <BarChart3 className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
             <span>گزارشات و تاریخچه مصرف</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -92,8 +92,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
             <Calendar className="w-3.5 h-3.5" />
             وضعیت مصرف امروز
           </span>
-          <h3 className="font-black tracking-tight mb-4 text-2xl sm:text-3xl">
-            امروز: {toPersianNumbers(takenToday)} از {toPersianNumbers(totalMeds)} مصرف شد ✅
+          <h3 className="font-black tracking-tight mb-4 text-2xl sm:text-3xl flex items-center justify-center gap-2">
+            <span>امروز: {toPersianNumbers(takenToday)} از {toPersianNumbers(totalMeds)} مصرف شد</span>
+            <CheckCircle2 className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-200 shrink-0" />
           </h3>
 
           {/* Same progress-bar pattern used in the notification panel */}
@@ -152,16 +153,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
       <div className="bg-white/40 dark:bg-slate-900/50 backdrop-blur-xl rounded-[32px] p-6 border border-white/50 dark:border-slate-700/50 shadow-xl">
         <div className="flex items-center justify-between mb-6">
           <h3 className="font-black text-slate-800 dark:text-slate-100 text-base sm:text-lg flex items-center gap-2">
-            <span>📊 نمودار مصرف/رد/فراموشی در هفته جاری</span>
+            <BarChart3 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>نمودار مصرف/رد/فراموشی در هفته جاری</span>
           </h3>
           <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1 rounded-full">
             هدف استاندارد: بالای ۹۰٪
           </span>
         </div>
 
-        <div className="h-64 sm:h-72 w-full">
+        <div className="h-64 sm:h-72 w-full flex items-center justify-center -mx-3 sm:-mx-4">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={weeklyData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }} accessibilityLayer={false}>
+            <BarChart data={weeklyData} margin={{ top: 10, right: 4, left: 4, bottom: 0 }} accessibilityLayer={false}>
               <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" opacity={0.3} vertical={false} />
               <XAxis
                 dataKey="name"
@@ -203,15 +205,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
           different root causes: skipped is the user's own choice, missed is more
           likely a reminder/UX gap in the app. */}
       <div className="bg-white/40 dark:bg-slate-900/50 backdrop-blur-xl rounded-[32px] p-6 border border-white/50 dark:border-slate-700/50 shadow-xl">
-        <h3 className="font-black text-slate-800 dark:text-slate-100 text-base sm:text-lg mb-1">
-          📈 روند رد شدن در برابر فراموشی دوزها
+        <h3 className="font-black text-slate-800 dark:text-slate-100 text-base sm:text-lg mb-1 flex items-center gap-2">
+          <TrendingUp className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <span>روند رد شدن در برابر فراموشی دوزها</span>
         </h3>
         <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-4">
           «رد شده» یعنی تصمیم آگاهانه‌ی شما بوده؛ «فراموش شده» یعنی یادآوری/دستیار اپ کار نکرده.
         </p>
-        <div className="h-48 w-full">
+        <div className="h-48 w-full flex items-center justify-center -mx-3 sm:-mx-4">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={weeklyData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }} accessibilityLayer={false}>
+            <AreaChart data={weeklyData} margin={{ top: 10, right: 4, left: 4, bottom: 0 }} accessibilityLayer={false}>
               <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" opacity={0.2} />
               <XAxis dataKey="name" interval={0} tick={{ fontSize: 9, fill: '#64748b', fontFamily: 'Vazirmatn' }} axisLine={false} tickLine={false} />
               <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />

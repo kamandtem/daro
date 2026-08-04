@@ -84,7 +84,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   {avatarUrl ? (
                     <img src={avatarUrl} alt="عکس پروفایل" className="w-full h-full object-cover" />
                   ) : (
-                    '💊'
+                    <User className="w-11 h-11 text-white" strokeWidth={2.25} />
                   )}
                 </div>
               </div>

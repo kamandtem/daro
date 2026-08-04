@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavigationTab } from '../../types';
-import { Home, Pill, BarChart3, Plus, ShieldAlert } from 'lucide-react';
+import { Home, Pill, BarChart3, Plus, Shield } from 'lucide-react';
 
 interface NavigationProps {
   currentTab: NavigationTab;
@@ -11,7 +11,7 @@ export const Navigation: React.FC<NavigationProps> = ({ currentTab, onSelectTab 
   const navItems = [
     { id: 'today' as const, icon: Home, label: 'خانه' },
     { id: 'medications' as const, icon: Pill, label: 'دارو' },
-    { id: 'interactions' as const, icon: ShieldAlert, label: 'تداخلات' },
+    { id: 'interactions' as const, icon: Shield, label: 'تداخلات' },
     { id: 'reports' as const, icon: BarChart3, label: 'گزارش' }
   ];
 
@@ -25,8 +25,8 @@ export const Navigation: React.FC<NavigationProps> = ({ currentTab, onSelectTab 
           className="group shrink-0 bg-gradient-to-tr from-teal-500 to-emerald-400 text-white rounded-full flex items-center justify-center shadow-xl shadow-teal-500/35 hover:scale-110 active:scale-95 transition-all duration-300 border-2 border-white dark:border-slate-900 relative w-14 h-14 sm:w-16 sm:h-16"
           title="افزودن داروی جدید"
         >
-          {/* Pulsing ring animation */}
-          <span className="absolute inset-0 rounded-full bg-teal-400 opacity-40 animate-ping group-hover:opacity-75" />
+          {/* Pulsing ring animation — کند شده: هر ۱۰ ثانیه یک چشمک، نه پیوسته */}
+          <span className="absolute inset-0 rounded-full bg-teal-400 opacity-40 animate-slow-ping group-hover:opacity-75" />
           <Plus className="w-7 h-7 stroke-[2.8] relative z-10 transition-transform duration-300 group-hover:rotate-90" />
         </button>
 

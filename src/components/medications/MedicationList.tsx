@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Medication, MedicationForm } from '../../types';
 import { toPersianNumbers } from '../../utils/persian';
-import { Pill, Droplet, Syringe, Pipette, Bandage, AlertTriangle, Plus, Trash2, Pencil, CheckCircle, Search, Filter, Clock, X, ShieldAlert, PackageX } from 'lucide-react';
+import { Pill, Droplet, Syringe, Pipette, Bandage, AlertTriangle, Plus, Trash2, Pencil, CheckCircle, Search, Filter, Clock, X, ShieldAlert, PackageX, ChevronDown } from 'lucide-react';
 import { MedicationInteractionCheckModal } from './MedicationInteractionCheckModal';
+import { parseTimeToMinutes } from '../../utils/doseSchedule';
 
 interface MedicationListProps {
   medications: Medication[];
@@ -37,6 +38,21 @@ const pauseReasonLabel = (reason: NonNullable<Medication['pauseReason']>): strin
   }
 };
 
+// نزدیک‌ترین نوبت بعدیِ مصرف دارو نسبت به همین لحظه — اگر همه‌ی نوبت‌های امروز
+// گذشته باشند، به اولین نوبت (فردا) برمی‌گردد.
+const getNextDoseTime = (med: Medication): string | null => {
+  if (!med.times || med.times.length === 0) return null;
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const parsed = med.times
+    .map(t => ({ t, m: parseTimeToMinutes(t) }))
+    .filter((x): x is { t: string; m: number } => x.m !== null)
+    .sort((a, b) => a.m - b.m);
+  if (parsed.length === 0) return null;
+  const next = parsed.find(x => x.m >= nowMinutes) ?? parsed[0];
+  return next.t;
+};
+
 export const MedicationList: React.FC<MedicationListProps> = ({
   medications,
   onToggleActive,
@@ -49,6 +65,16 @@ export const MedicationList: React.FC<MedicationListProps> = ({
   const [filterForm, setFilterForm] = useState<string>('all');
   const [deleteTarget, setDeleteTarget] = useState<Medication | null>(null);
   const [showInteractionCheck, setShowInteractionCheck] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const filteredMeds = medications.filter(med => {
     const matchesSearch = med.name.toLowerCase().includes(searchTerm.toLowerCase()) || med.notes?.toLowerCase().includes(searchTerm.toLowerCase()) || med.reason?.toLowerCase().includes(searchTerm.toLowerCase());
@@ -83,7 +109,7 @@ export const MedicationList: React.FC<MedicationListProps> = ({
 
           <button
             onClick={() => setShowInteractionCheck(true)}
-            className="flex items-center justify-center gap-2 bg-white/70 dark:bg-slate-900/60 border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 font-bold rounded-2xl shadow-md hover:scale-105 active:scale-95 transition-all px-4 py-2.5 text-xs sm:text-sm"
+            className="flex items-center justify-center gap-2 bg-white/70 dark:bg-slate-900/60 border border-violet-200 dark:border-violet-900/50 text-violet-600 dark:text-violet-400 font-bold rounded-2xl shadow-md hover:scale-105 active:scale-95 transition-all px-4 py-2.5 text-xs sm:text-sm"
           >
             <ShieldAlert className="w-5 h-5" />
             <span>بررسی تداخل داروها</span>
@@ -161,11 +187,13 @@ export const MedicationList: React.FC<MedicationListProps> = ({
         <div className="space-y-3.5 sm:space-y-4">
           {filteredMeds.map(med => {
             const isLowStock = med.remainingCount <= med.alertThreshold;
+            const isExpanded = expandedIds.has(med.id);
+            const nextDoseTime = getNextDoseTime(med);
 
             return (
               <div
                 key={med.id}
-                className={`group bg-white/50 dark:bg-slate-800/50 backdrop-blur-xl rounded-[40px] p-5 sm:p-6 border transition-all shadow-xl hover:shadow-2xl hover:bg-white/70 dark:hover:bg-slate-800/70 ${
+                className={`group bg-white/50 dark:bg-slate-800/50 backdrop-blur-xl rounded-[22px] border transition-all shadow-xl hover:shadow-2xl hover:bg-white/70 dark:hover:bg-slate-800/70 overflow-hidden ${
                   !med.isActive
                     ? 'opacity-60 border-white/30 dark:border-slate-800 bg-slate-100/40 dark:bg-slate-900/40'
                     : isLowStock
@@ -173,60 +201,50 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                     : 'border-white/50 dark:border-slate-700/40 hover:border-teal-400'
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3.5 min-w-0">
+                {/* Accordion header — collapsed summary row, always visible */}
+                <button
+                  type="button"
+                  onClick={() => toggleExpand(med.id)}
+                  aria-expanded={isExpanded}
+                  className="w-full flex items-center justify-between gap-3 p-4 sm:p-5 text-right"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
                     {/* Gradient squircle icon - matching the home panel card style */}
                     {med.photoUrl ? (
-                      <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-white/80 dark:border-teal-700 shadow-md shrink-0 bg-slate-100 dark:bg-slate-800">
+                      <div className="w-12 h-12 rounded-2xl overflow-hidden border-2 border-white/80 dark:border-teal-700 shadow-md shrink-0 bg-slate-100 dark:bg-slate-800">
                         <img src={med.photoUrl} alt={med.name} className="w-full h-full object-cover" />
                       </div>
                     ) : (
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center shadow-md text-white shrink-0">
+                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center shadow-md text-white shrink-0">
                         {(() => {
                           const Icon = formIcon(med.form);
-                          return <Icon className="w-6 h-6" strokeWidth={2.25} />;
+                          return <Icon className="w-5 h-5" strokeWidth={2.25} />;
                         })()}
                       </div>
                     )}
 
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-black text-slate-900 dark:text-white truncate text-lg sm:text-xl">
-                          {med.name}
-                        </h3>
-                      </div>
-
-                      {/* Schedule & Dose pill rows, matching the home panel card rows */}
-                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                        <span className="flex items-center gap-1 bg-white/70 dark:bg-slate-900/50 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 border border-white/70 dark:border-slate-700/50">
-                          <Pill className="w-3.5 h-3.5 text-emerald-500" />
-                          {med.dose}
+                    <div className="min-w-0 text-right">
+                      <h3 className="font-black text-slate-900 dark:text-white truncate text-base sm:text-lg">
+                        {med.name}
+                      </h3>
+                      {nextDoseTime && (
+                        <span className="flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                          <Clock className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                          نوبت بعدی: {toPersianNumbers(nextDoseTime)}
                         </span>
-                        <span className="flex items-center gap-1 bg-white/70 dark:bg-slate-900/50 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 border border-white/70 dark:border-slate-700/50">
-                          <Clock className="w-3.5 h-3.5 text-blue-500" />
-                          {med.times.map(t => toPersianNumbers(t)).join('، ')}
-                        </span>
-                        {med.reason && (
-                          <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
-                            علت مصرف: {med.reason}
-                          </span>
-                        )}
-                      </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Active / Inactive / Awaiting-refill Switch */}
-                  <div className="flex flex-col items-end gap-1 shrink-0">
-                    <button
-                      onClick={() => onToggleActive(med.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1 ${
                         med.isActive
                           ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300'
                           : med.pauseReason === 'awaiting_refill'
                           ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
                           : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
                       }`}
-                      title={med.pauseReason === 'awaiting_refill' ? 'با تهیه مجدد دارو، اینجا بزنید تا دوباره فعال شود' : undefined}
                     >
                       {med.isActive ? (
                         <CheckCircle className="w-3.5 h-3.5" />
@@ -242,63 +260,120 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                           ? 'در انتظار تهیه'
                           : 'غیرفعال'}
                       </span>
-                    </button>
-                    {!med.isActive && med.pauseReason && med.pauseReason !== 'awaiting_refill' && (
-                      <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
-                        {pauseReasonLabel(med.pauseReason)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Inventory Status Bar & Refill button */}
-                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                      موجودی باقیمانده:
                     </span>
-                    <span className={`text-sm font-black px-2.5 py-0.5 rounded-lg ${
-                      isLowStock
-                        ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 animate-pulse'
-                        : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
-                    }`}>
-                      {toPersianNumbers(med.remainingCount)} از {toPersianNumbers(med.totalCount)} عدد
-                    </span>
-
-                    {isLowStock && (
-                      <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        تا {toPersianNumbers(Math.max(1, Math.floor(med.remainingCount / 2)))} روز دیگر تمام می‌شود!
-                      </span>
-                    )}
+                    <ChevronDown
+                      className={`w-5 h-5 text-slate-400 transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''}`}
+                    />
                   </div>
+                </button>
 
-                  <div className="flex items-center gap-2 justify-end">
-                    <button
-                      onClick={() => onRefillStock(med.id, 10)}
-                      className="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl text-xs font-bold transition-all shadow-2xs"
-                      title="افزودن ۱۰ عدد به موجودی دارو"
-                    >
-                      +۱۰ شارژ مجدد
-                    </button>
+                {/* Accordion body — full details, only rendered when expanded */}
+                {isExpanded && (
+                  <div className="px-4 sm:px-5 pb-5 sm:pb-6 animate-in fade-in slide-in-from-top-1 duration-200">
+                    <div className="pt-4 border-t border-slate-100 dark:border-slate-700/80 flex items-start justify-between gap-3">
+                      {/* Schedule & Dose pill rows, matching the home panel card rows */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="flex items-center gap-1 bg-white/70 dark:bg-slate-900/50 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 border border-white/70 dark:border-slate-700/50">
+                          <Pill className="w-3.5 h-3.5 text-emerald-500" />
+                          {med.dose}
+                        </span>
+                        <span className="flex items-center gap-1 bg-white/70 dark:bg-slate-900/50 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 border border-white/70 dark:border-slate-700/50">
+                          <Clock className="w-3.5 h-3.5 text-blue-500" />
+                          {med.times.map(t => toPersianNumbers(t)).join('، ')}
+                        </span>
+                        {med.reason && (
+                          <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                            علت مصرف: {med.reason}
+                          </span>
+                        )}
+                      </div>
 
-                    <button
-                      onClick={() => onEditMedication(med)}
-                      className="p-1.5 text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40 rounded-xl transition-colors"
-                      title="ویرایش دارو"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
+                      {/* Active / Inactive / Awaiting-refill Switch */}
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <button
+                          onClick={() => onToggleActive(med.id)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
+                            med.isActive
+                              ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300'
+                              : med.pauseReason === 'awaiting_refill'
+                              ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
+                              : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
+                          }`}
+                          title={med.pauseReason === 'awaiting_refill' ? 'با تهیه مجدد دارو، اینجا بزنید تا دوباره فعال شود' : undefined}
+                        >
+                          {med.isActive ? (
+                            <CheckCircle className="w-3.5 h-3.5" />
+                          ) : med.pauseReason === 'awaiting_refill' ? (
+                            <PackageX className="w-3.5 h-3.5" />
+                          ) : (
+                            <CheckCircle className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {med.isActive
+                              ? 'فعال'
+                              : med.pauseReason === 'awaiting_refill'
+                              ? 'در انتظار تهیه'
+                              : 'غیرفعال'}
+                          </span>
+                        </button>
+                        {!med.isActive && med.pauseReason && med.pauseReason !== 'awaiting_refill' && (
+                          <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                            {pauseReasonLabel(med.pauseReason)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
 
-                    <button
-                      onClick={() => setDeleteTarget(med)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors"
-                      title="حذف دارو"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {/* Inventory Status Bar & Refill button */}
+                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                          موجودی باقیمانده:
+                        </span>
+                        <span className={`text-sm font-black px-2.5 py-0.5 rounded-lg ${
+                          isLowStock
+                            ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 animate-pulse'
+                            : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
+                        }`}>
+                          {toPersianNumbers(med.remainingCount)} از {toPersianNumbers(med.totalCount)} عدد
+                        </span>
+
+                        {isLowStock && (
+                          <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            تا {toPersianNumbers(Math.max(1, Math.floor(med.remainingCount / 2)))} روز دیگر تمام می‌شود!
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 justify-end">
+                        <button
+                          onClick={() => onRefillStock(med.id, 10)}
+                          className="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-xl text-xs font-bold transition-all shadow-2xs"
+                          title="افزودن ۱۰ عدد به موجودی دارو"
+                        >
+                          +۱۰ شارژ مجدد
+                        </button>
+
+                        <button
+                          onClick={() => onEditMedication(med)}
+                          className="p-1.5 text-slate-400 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-950/40 rounded-xl transition-colors"
+                          title="ویرایش دارو"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          onClick={() => setDeleteTarget(med)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors"
+                          title="حذف دارو"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             );
           })}

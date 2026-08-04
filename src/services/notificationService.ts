@@ -15,6 +15,30 @@ import { isExemptFromDeadlineSystem, intervalHoursForSlot, computeEscalation, is
 // native notification IDs were used last time.
 const MAX_SLOTS_PER_MED = 8;
 
+// Android 8+ (O و بالاتر) صدا/ویبره‌ی نوتیفیکیشن رو از روی «کانال» می‌خونه، نه از
+// روی فیلدهای تک‌تک نوتیفیکیشن. اگه کانال اختصاصی نسازیم، پلاگین یک کانال
+// پیش‌فرض با تنظیمات نامشخص می‌سازه که ممکنه ویبره نداشته باشه. با ساختن این
+// کانال به‌صورت صریح (صدا: روشن، ویبره: روشن، اهمیت: بالا/heads-up)، صدا و
+// ویبره برای هر نوتیفیکیشنی که با این channelId زمان‌بندی بشه تضمین می‌شه.
+const CHANNEL_ID = 'daroto-dose-reminders';
+
+async function ensureNotificationChannel(plugin: any): Promise<void> {
+  try {
+    await plugin.createChannel({
+      id: CHANNEL_ID,
+      name: 'یادآور مصرف دارو',
+      description: 'یادآورهای وقت مصرف دارو و یادآورهای دوز فراموش‌شده',
+      importance: 5, // IMPORTANCE_HIGH — heads-up + صدا
+      visibility: 1, // public
+      sound: undefined, // صدای پیش‌فرض سیستم
+      vibration: true,
+      lights: true
+    });
+  } catch (e) {
+    console.warn('Failed to create/ensure notification channel:', e);
+  }
+}
+
 // Stable 31-bit integer id derived from a string — Capacitor's LocalNotifications
 // plugin requires numeric ids.
 function hashId(str: string): number {
@@ -95,9 +119,28 @@ export async function requestNotificationPermissions(): Promise<void> {
   const plugin = await getPlugin();
   if (plugin) {
     try {
+      // مجوز اصلی نمایش نوتیفیکیشن (اندروید ۱۳+ / iOS)
       await plugin.requestPermissions();
     } catch (e) {
       console.warn('Local notification permission request failed:', e);
+    }
+
+    // کانال اختصاصی با صدا+ویبره — باید قبل از هر schedule ساخته شده باشه.
+    await ensureNotificationChannel(plugin);
+
+    // اندروید ۱۲+: بدون این، آلارم‌های زمان‌بندی‌شده inexact می‌شن و ممکنه چند
+    // دقیقه دیر بزنن — برای یادآور دارو قابل قبول نیست. اگه کاربر قبلاً این
+    // مجوز رو نداده، کاربر رو به صفحه‌ی تنظیمات سیستم (Alarms & reminders)
+    // هدایت می‌کنیم تا خودش فعالش کنه.
+    try {
+      if (typeof plugin.checkExactNotificationSetting === 'function') {
+        const exact = await plugin.checkExactNotificationSetting();
+        if (exact?.exact_alarm && exact.exact_alarm !== 'granted' && typeof plugin.changeExactNotificationSetting === 'function') {
+          await plugin.changeExactNotificationSetting();
+        }
+      }
+    } catch (e) {
+      console.warn('Exact-alarm permission check/request failed:', e);
     }
     return;
   }
@@ -175,6 +218,7 @@ export async function syncMedicationNotifications(medications: Medication[], dos
             title: '💊 یادآور داروتو',
             body: `وقت مصرف ${med.name} فرا رسیده — ${med.dose}`,
             schedule: { on: { hour: parsed.hour, minute: parsed.minute }, allowWhileIdle: true },
+            channelId: CHANNEL_ID,
             extra: { medId: med.id }
           });
 
@@ -209,6 +253,7 @@ export async function syncMedicationNotifications(medications: Medication[], dos
                 title: `💊 داروتو — ${ESCALATION_LABEL[kind]}`,
                 body: escalationBody(kind, med),
                 schedule: { at, allowWhileIdle: true },
+                channelId: CHANNEL_ID,
                 extra: { medId: med.id }
               });
             });

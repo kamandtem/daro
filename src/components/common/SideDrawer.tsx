@@ -10,7 +10,8 @@ import {
   Send, 
   Instagram, 
   Camera,
-  Share2,
+  Star,
+  User,
   Settings as SettingsIcon
 } from 'lucide-react';
 import { NavigationTab } from '../../types';
@@ -72,22 +73,9 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
   // Real 5-star health/adherence rating, derived from the actual adherence rate
   // (every 20% ≈ one star), rounded to the nearest half-star — no longer a fixed ۵.۰.
   const healthStars = Math.min(5, Math.max(0, Math.round((adherenceRate / 100) * 5 * 2) / 2));
-  const healthStarsLabel = `${toPersianNumbers(healthStars.toFixed(1))} ★`;
+  const healthStarsValue = toPersianNumbers(healthStars.toFixed(1));
 
   if (!isOpen) return null;
-
-  const handleShare = () => {
-    const shareText = `📋 گزارش داروتو - وضعیت امروز\n✅ داروهای مصرف‌شده: ${toPersianNumbers(takenTodayCount)} از ${toPersianNumbers(totalTodayCount)}\n⏳ داروهای باقی‌مانده: ${toPersianNumbers(remainingTodayCount)}\n📈 پایبندی کلی: ${toPersianNumbers(adherenceRate)}٪`;
-
-    if (navigator.share) {
-      navigator.share({ title: 'داروتو - گزارش امروز', text: shareText });
-    } else if (navigator.clipboard) {
-      navigator.clipboard.writeText(shareText);
-      alert('گزارش امروز در کلیپ‌بورد کپی شد!');
-    } else {
-      alert(shareText);
-    }
-  };
 
   // Swipe-to-close: dragging the drawer to the right (toward the screen edge) closes it
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -122,7 +110,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
           flush to the right edge horizontally. Height follows its own content
           instead of being stretched, so there's no leftover empty space. */}
       <div 
-        className="relative w-[85vw] max-w-[340px] max-h-[88vh] bg-[#F0FDF4]/95 dark:bg-slate-900 shadow-2xl flex flex-col overflow-hidden z-10 p-4 rounded-[28px] border border-white/40 dark:border-slate-800 animate-in slide-in-from-right duration-300"
+        className="relative w-[76vw] max-w-[290px] max-h-[93vh] bg-[#F0FDF4]/95 dark:bg-slate-900 shadow-2xl flex flex-col justify-between overflow-hidden z-10 p-4 rounded-[28px] border border-white/40 dark:border-slate-800 animate-in slide-in-from-right duration-300"
         style={{
           transform: `translateX(${dragX}px)`,
           opacity: Math.max(0.3, 1 - dragX / 300),
@@ -135,26 +123,27 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
         
         <div className="space-y-2.5 flex flex-col">
           {/* Top Profile Card Header */}
-          <div className="bg-gradient-to-b from-white/90 via-emerald-50/50 to-teal-50/40 dark:from-slate-800/90 dark:via-slate-800/60 dark:to-teal-950/30 rounded-[24px] p-3 border border-teal-100/80 dark:border-slate-700/60 shadow-lg relative overflow-hidden backdrop-blur-xl shrink-0">
+          <div className="p-3 relative shrink-0">
             
-            {/* Top Toolbar Actions */}
-            <div className="flex items-center justify-between mb-1.5">
-              {/* Share Icon - sends today's taken/remaining medication stats */}
-              <button
-                onClick={handleShare}
-                className="p-1.5 bg-white/80 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300 rounded-xl hover:scale-105 transition-all shadow-xs border border-slate-100 dark:border-slate-600"
-                title="اشتراک‌گذاری وضعیت امروز"
-              >
-                <Share2 className="w-3.5 h-3.5" />
-              </button>
-
-              {/* Theme Toggle (replaces the removed close button) */}
+            {/* Top Toolbar Actions — تغییر تم (روز/شب) و دکمهٔ چرخ‌دندهٔ تنظیمات، هر دو
+                زیر هم و با اندازهٔ کافی برای لمس راحت */}
+            <div className="flex flex-col items-end gap-2 mb-1.5">
               <button
                 onClick={onToggleDarkMode}
-                className="p-1.5 bg-teal-100/60 dark:bg-slate-700/80 text-teal-700 dark:text-teal-300 rounded-xl hover:scale-105 transition-all shadow-xs"
+                className="p-2.5 bg-teal-100/60 dark:bg-slate-700/80 text-teal-700 dark:text-teal-300 rounded-xl hover:scale-105 transition-all shadow-xs"
                 title={isDarkMode ? 'حالت روز' : 'حالت شب'}
               >
-                {isDarkMode ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-teal-700" />}
+                {isDarkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-teal-700" />}
+              </button>
+              <button
+                onClick={() => {
+                  onOpenSettings();
+                  onClose();
+                }}
+                className="p-2.5 bg-white/70 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300 rounded-xl hover:scale-105 transition-all shadow-xs border border-slate-200/60 dark:border-slate-600"
+                title="تنظیمات"
+              >
+                <SettingsIcon className="w-5 h-5" />
               </button>
             </div>
 
@@ -166,7 +155,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                     {userAvatarUrl ? (
                       <img src={userAvatarUrl} alt={userName} className="w-full h-full object-cover" />
                     ) : (
-                      '💊'
+                      <User className="w-7 h-7 text-white" strokeWidth={2.25} />
                     )}
                   </div>
                 </div>
@@ -197,14 +186,13 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
               </div>
 
               {/* Metrics Row */}
-              <div className="w-full grid grid-cols-3 gap-1 mt-2 mb-2 pt-2 border-t border-teal-100/60 dark:border-slate-700/60 text-center">
-                <div>
-                  <span className="text-xs font-black text-slate-800 dark:text-white block">{healthStarsLabel}</span>
+              <div className="w-full grid grid-cols-2 gap-1 mt-2 mb-2 pt-2 border-t border-teal-100/60 dark:border-slate-700/60 text-center">
+                <div className="border-l border-teal-100/60 dark:border-slate-700/60">
+                  <span className="text-xs font-black text-slate-800 dark:text-white flex items-center justify-center gap-1">
+                    {healthStarsValue}
+                    <Star className="w-3 h-3 fill-amber-400 text-amber-400" strokeLinejoin="round" />
+                  </span>
                   <span className="text-[9px] text-slate-400 font-medium">سلامت</span>
-                </div>
-                <div className="border-r border-l border-teal-100/60 dark:border-slate-700/60">
-                  <span className="text-xs font-black text-slate-800 dark:text-white block">{toPersianNumbers(adherenceRate)}٪</span>
-                  <span className="text-[9px] text-slate-400 font-medium">پایبندی</span>
                 </div>
                 <div>
                   <span className="text-xs font-black text-slate-800 dark:text-white block">
@@ -212,20 +200,6 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                   </span>
                   <span className="text-[9px] text-slate-400 font-medium">وضعیت</span>
                 </div>
-              </div>
-
-              {/* Bottom Action Row: Settings */}
-              <div className="w-full flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    onOpenSettings();
-                    onClose();
-                  }}
-                  className="flex-1 py-1.5 px-3 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-[11px] transition-all border border-slate-200/60 dark:border-slate-600 flex items-center justify-center gap-1.5"
-                >
-                  <SettingsIcon className="w-3.5 h-3.5 text-slate-500 dark:text-slate-300" />
-                  <span>تنظیمات</span>
-                </button>
               </div>
 
             </div>
@@ -239,6 +213,23 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
 
             <button
               onClick={() => {
+                onSelectTab('pharmacy');
+                onClose();
+              }}
+              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all font-bold text-[15px] ${
+                currentTab === 'pharmacy'
+                  ? 'bg-gradient-to-r from-indigo-500 to-blue-500 text-white shadow-lg shadow-indigo-500/30'
+                  : 'bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <Store className={`w-[18px] h-[18px] ${currentTab === 'pharmacy' ? 'text-white' : 'text-slate-500 dark:text-slate-300'}`} />
+                <span>داروخانه</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
                 onSelectTab('today');
                 onClose();
               }}
@@ -249,9 +240,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <div className={`p-2 rounded-lg ${currentTab === 'today' ? 'bg-white/20' : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600'}`}>
-                  <Home className="w-[18px] h-[18px]" />
-                </div>
+                <Home className={`w-[18px] h-[18px] ${currentTab === 'today' ? 'text-white' : 'text-slate-500 dark:text-slate-300'}`} />
                 <span>داشبورد اصلی (خانه)</span>
               </div>
             </button>
@@ -268,48 +257,8 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <div className={`p-2 rounded-lg ${currentTab === 'medications' ? 'bg-white/20' : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600'}`}>
-                  <Pill className="w-[18px] h-[18px]" />
-                </div>
+                <Pill className={`w-[18px] h-[18px] ${currentTab === 'medications' ? 'text-white' : 'text-slate-500 dark:text-slate-300'}`} />
                 <span>مدیریت داروها</span>
-              </div>
-            </button>
-
-            <button
-              onClick={() => {
-                onSelectTab('pharmacy');
-                onClose();
-              }}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all font-bold text-[15px] ${
-                currentTab === 'pharmacy'
-                  ? 'bg-gradient-to-r from-indigo-500 to-blue-500 text-white shadow-lg shadow-indigo-500/30'
-                  : 'bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <div className={`p-2 rounded-lg ${currentTab === 'pharmacy' ? 'bg-white/20' : 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600'}`}>
-                  <Store className="w-[18px] h-[18px]" />
-                </div>
-                <span>داروخانه</span>
-              </div>
-            </button>
-
-            <button
-              onClick={() => {
-                onSelectTab('reports');
-                onClose();
-              }}
-              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all font-bold text-[15px] ${
-                currentTab === 'reports'
-                  ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-lg shadow-teal-500/30'
-                  : 'bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <div className={`p-2 rounded-lg ${currentTab === 'reports' ? 'bg-white/20' : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600'}`}>
-                  <BarChart3 className="w-[18px] h-[18px]" />
-                </div>
-                <span>گزارشات و تاریخچه</span>
               </div>
             </button>
 
@@ -325,10 +274,25 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
               }`}
             >
               <div className="flex items-center gap-2.5">
-                <div className={`p-2 rounded-lg ${currentTab === 'interactions' ? 'bg-white/20' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600'}`}>
-                  <ShieldAlert className="w-[18px] h-[18px]" />
-                </div>
+                <ShieldAlert className={`w-[18px] h-[18px] ${currentTab === 'interactions' ? 'text-white' : 'text-slate-500 dark:text-slate-300'}`} />
                 <span>تداخلات دارویی</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                onSelectTab('reports');
+                onClose();
+              }}
+              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all font-bold text-[15px] ${
+                currentTab === 'reports'
+                  ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-lg shadow-teal-500/30'
+                  : 'bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <BarChart3 className={`w-[18px] h-[18px] ${currentTab === 'reports' ? 'text-white' : 'text-slate-500 dark:text-slate-300'}`} />
+                <span>گزارشات و تاریخچه</span>
               </div>
             </button>
           </div>
@@ -341,7 +305,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
               href="https://t.me"
               target="_blank"
               rel="noreferrer"
-              className="p-2 bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 rounded-xl hover:scale-105 transition-all"
+              className="p-2 bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 rounded-xl hover:scale-105 transition-all"
               title="تلگرام داروتو"
             >
               <Send className="w-3.5 h-3.5" />
@@ -350,7 +314,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
               href="https://instagram.com"
               target="_blank"
               rel="noreferrer"
-              className="p-2 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 rounded-xl hover:scale-105 transition-all"
+              className="p-2 bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 rounded-xl hover:scale-105 transition-all"
               title="اینستاگرام داروتو"
             >
               <Instagram className="w-3.5 h-3.5" />

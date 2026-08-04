@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Medication, DoseLog, DoseStatus, SkipReason } from '../../types';
 import { toPersianNumbers } from '../../utils/persian';
 import {
@@ -25,6 +26,8 @@ interface StackedCardsProps {
   medications: Medication[];
   logs: DoseLog[];
   onUpdateStatus: (medId: string, slotIndex: number, status: DoseStatus) => void;
+  /** نام کاربر — از بخش پروفایل/تنظیمات — برای نمایش در سلام‌وعلیک بالای صفحه. */
+  userName?: string;
   /** Set when the user tapped "نوبت بعدی" from a reminder notification — pulls that
    *  medication's card to the very front of the stack. */
   priorityMedId?: string | null;
@@ -69,6 +72,7 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
   medications,
   logs,
   onUpdateStatus,
+  userName,
   priorityMedId,
   onConsumePriority,
   showGestureTutorial,
@@ -76,8 +80,10 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
   onSkipDose,
   onRequestEditReminderTime
 }) => {
-  // Ticks every few seconds purely to re-check whether any 5-minute snooze has
-  // expired, so a snoozed card comes back on its own without needing a reload.
+  // این تیک صرفاً برای پله‌ی یادآوری (escalation step) زنده می‌مونه — که خودش
+  // کاملاً بر اساس زمان واقعی دوز حساب می‌شه، نه وضعیت «بعداً». دیگه هیچ
+  // تایمر ثابتی (۵ دقیقه‌ی قبلی) برای برگردوندن خودکار کارت «بعداً»شده وجود
+  // نداره؛ آن کارت تا اقدام بعدی خود کاربر همون ته صف می‌مونه.
   const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNowTick(Date.now()), 4000);
@@ -93,24 +99,11 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
 
   const instanceLog = (inst: DoseInstance) => findTodaySlotLog(inst.med.id, inst.slotIndex, logs, todayStr);
 
-  const isCurrentlySnoozed = (inst: DoseInstance) => {
-    const log = instanceLog(inst);
-    if (log?.status === 'snoozed' && log.snoozeUntil) {
-      return new Date(log.snoozeUntil).getTime() > nowTick;
-    }
-    return false;
-  };
-
-  // How many whole seconds remain on a dose's snooze — used to show a live
-  // countdown when it's the only card left (so "بعداً" visibly does something even
-  // when there's nothing else to swap the front card with).
-  const snoozeSecondsLeft = (inst: DoseInstance): number => {
-    const log = instanceLog(inst);
-    if (log?.status === 'snoozed' && log.snoozeUntil) {
-      return Math.max(0, Math.round((new Date(log.snoozeUntil).getTime() - nowTick) / 1000));
-    }
-    return 0;
-  };
+  // «بعداً» زده شده یعنی کاربر خودش، با اختیار خودش، این وعده رو به ته صف
+  // فرستاده — بدون هیچ تایمری که خودکار برش گردونه. تا وقتی دوباره اقدامی
+  // (مصرف شد / بعداً دوباره / ...) روی همین وعده ثبت نشه، همینجا (ته صف)
+  // می‌مونه؛ سیستم ددلاین/یادآورهای سه‌گانه کاملاً مستقل از این ادامه می‌ده.
+  const isSnoozedToday = (inst: DoseInstance) => instanceLog(inst)?.status === 'snoozed';
 
   // We filter pending dose instances for today (not yet taken) — per وعده، نه per دارو.
   const pendingInstances = allInstances.filter(inst => {
@@ -124,19 +117,22 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
   // Dose instances already taken today — rendered as the small, faded cards below
   const takenInstances = allInstances.filter(inst => instanceLog(inst)?.status === 'taken');
 
-  // Doses that are due right now come first; ones still within their 5-minute
-  // snooze window are pushed behind (they'll still show in the upcoming stack).
-  // Among the due ones, auto-promote by how far along the escalation ladder
-  // (بخش ۳: پله‌ی یادآوری) a dose currently is — a card that's already past its
-  // first/second reminder (or its deadline) bubbles to the front on its own,
-  // not just when the user happens to tap the matching push notification.
-  // Recomputed every `nowTick` so it live-updates as time passes.
+  // دوزهایی که همین الان سررسیدشون هست اول صف می‌آن؛ آن‌هایی که کاربر خودش
+  // «بعداً» زده همیشه بعدشون، ته صف. بین دوزهای سررسیدشده، بر اساس پله‌ی
+  // یادآوری (بخش ۳: escalation step) اولویت‌بندی می‌شن — دوزی که از یادآور
+  // اول/دوم یا حتی ددلاینش گذشته، خودش‌به‌خود جلو می‌افته، نه فقط وقتی کاربر
+  // رو نوتیفیکیشن متناظرش می‌زنه. هر ۴ ثانیه (nowTick) دوباره حساب می‌شه تا
+  // زنده به‌روز بمونه.
   const dueInstances = pendingInstances
-    .filter(inst => !isCurrentlySnoozed(inst))
+    .filter(inst => !isSnoozedToday(inst))
     .map(inst => ({ inst, step: getEscalationStepForSlot(inst.med, inst.slotIndex, new Date(nowTick)) }))
     .sort((a, b) => b.step - a.step)
     .map(x => x.inst);
-  const laterInstances = pendingInstances.filter(inst => isCurrentlySnoozed(inst));
+  const laterInstances = pendingInstances
+    .filter(inst => isSnoozedToday(inst))
+    .map(inst => ({ inst, step: getEscalationStepForSlot(inst.med, inst.slotIndex, new Date(nowTick)) }))
+    .sort((a, b) => b.step - a.step)
+    .map(x => x.inst);
   let orderedPending: DoseInstance[] = [...dueInstances, ...laterInstances];
 
   // A reminder notification was tapped — bring that exact medication's next
@@ -173,9 +169,9 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
   const activeInstance = orderedPending[0];
   const activeMed = activeInstance?.med;
   const activeDoseParts = activeMed ? splitDoseText(activeMed.dose) : { main: '', sub: undefined as string | undefined };
-  const activeIsSnoozed = activeInstance ? isCurrentlySnoozed(activeInstance) : false;
-  const activeSecondsLeft = activeInstance ? snoozeSecondsLeft(activeInstance) : 0;
-  const snoozeCountdown = `${toPersianNumbers(String(Math.floor(activeSecondsLeft / 60)).padStart(2, '0'))}:${toPersianNumbers(String(activeSecondsLeft % 60).padStart(2, '0'))}`;
+  // فقط برای نمایش برچسب «به تعویق افتاد» — بدون هیچ شمارش‌معکوسی؛ این کارت
+  // فقط چون کارت دیگه‌ای برای جایگزینی نمونده جلوعه، نه چون تایمری تمومش کرده.
+  const activeIsSnoozed = activeInstance ? isSnoozedToday(activeInstance) : false;
 
   // پیام «X ساعت/دقیقه تا پایان فرصت مصرف باقی مانده» برای کارت فعال — طبق
   // همون مدل ددلاین (T0 + نصف‌فاصله یا سقف MAX_ALLOWED_DELAY_HOURS)، برای
@@ -354,7 +350,7 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
       {/* Today Header Status - centered */}
       <div className="w-full max-w-md flex flex-col items-center text-center mb-5 sm:mb-7 relative">
         <h2 className="font-black text-slate-800 dark:text-slate-100 text-lg sm:text-xl">
-          سلام داروتو 👋
+          سلام {userName?.trim() || 'کاربر داروتو'} 👋
         </h2>
         <p className="text-slate-600 dark:text-slate-300 font-bold mt-1 text-sm sm:text-base">
           امروز {toPersianNumbers(totalCount)} دارو داری
@@ -516,12 +512,9 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
                 </div>
 
                 {activeIsSnoozed && (
-                  <div className="mb-2 bg-amber-50/90 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 text-amber-800 dark:text-amber-300 text-[11px] font-bold">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-amber-500" />
-                      یادآوری بعدی تا
-                    </span>
-                    <span className="font-black text-xs tabular-nums">{snoozeCountdown}</span>
+                  <div className="mb-2 bg-amber-50/90 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/80 rounded-xl px-3 py-1.5 flex items-center gap-1.5 text-amber-800 dark:text-amber-300 text-[11px] font-bold">
+                    <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>این نوبت را «بعداً» گذاشته‌اید — نوبت دیگری برای نمایش در صف نمانده</span>
                   </div>
                 )}
 
@@ -598,10 +591,10 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
                 <button
                   onClick={() => handleAction('snoozed')}
                   className="w-1/3 flex items-center justify-center gap-1 py-3.5 bg-amber-50/90 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 rounded-2xl hover:bg-amber-100 font-bold text-xs sm:text-sm transition-all active:scale-95 shadow-sm"
-                  title={activeIsSnoozed ? 'تمدید ۵ دقیقه دیگر' : 'یادآوری بعداً'}
+                  title="یادآوری بعداً"
                 >
                   <Clock className="w-4 h-4 text-amber-500" />
-                  <span>{activeIsSnoozed ? 'تمدید' : 'بعداً'}</span>
+                  <span>بعداً</span>
                 </button>
 
                 <button
@@ -618,10 +611,13 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
         )}
       </div>
 
-      {/* پیام تایید کوتاه بعد از بسته شدن Bottom Sheet «مصرف نکردم» */}
-      {skipToast && (
-        <div className="fixed inset-x-0 bottom-24 z-[85] flex justify-center px-4 animate-in fade-in duration-200">
-          <div className="max-w-sm w-full bg-slate-900/95 dark:bg-slate-800/95 text-white rounded-2xl shadow-2xl px-4 py-3 flex items-start gap-2.5 backdrop-blur-xl border border-white/10">
+      {/* پیام تایید کوتاه بعد از بسته شدن Bottom Sheet «مصرف نکردم» — با Portal
+          رندر می‌شود تا داخل استکینگ‌کانتکست <main> (که نوار ناوبری شناور
+          بیرون از آن است) گیر نیفتد و همیشه واقعاً روی همه‌چیز، از جمله
+          دکمه‌های نوبار پایین، دیده شود. */}
+      {skipToast && createPortal(
+        <div className="fixed inset-x-0 z-[85] flex justify-center px-4 mb-[calc(6.75rem+env(safe-area-inset-bottom))] bottom-0 animate-in fade-in duration-200 pointer-events-none">
+          <div className="max-w-sm w-full bg-slate-900/95 dark:bg-slate-800/95 text-white rounded-2xl shadow-2xl px-4 py-3 flex items-start gap-2.5 backdrop-blur-xl border border-white/10 pointer-events-auto">
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
             <p className="text-xs sm:text-sm font-bold leading-relaxed flex-1">{skipToast}</p>
             <button
@@ -632,7 +628,8 @@ export const StackedCards: React.FC<StackedCardsProps> = ({
               <X className="w-4 h-4" />
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
 
