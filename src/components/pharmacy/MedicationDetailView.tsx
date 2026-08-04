@@ -27,7 +27,7 @@ export const MedicationDetailView: React.FC<MedicationDetailViewProps> = ({ entr
   const interactions = getInteractionsForDrug(entry.id);
   const dangerInteractions = interactions.filter(i => i.severity === 'danger');
   const cautionInteractions = interactions.filter(i => i.severity === 'caution');
-  const tradeNames = [...entry.aliases, ...entry.enAliases];
+  const tradeNames = [...(entry.aliases ?? []), ...(entry.enAliases ?? [])];
 
   return (
     <div className="w-full max-w-2xl mx-auto py-4 px-3 sm:px-4 pb-32">

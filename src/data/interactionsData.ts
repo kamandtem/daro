@@ -48,7 +48,7 @@ export interface DrugFoodInteraction {
 export const DRUGS: DrugInfo[] = MEDICATION_CATALOG.map(entry => ({
   id: entry.id,
   name: entry.fa,
-  aliases: entry.aliases,
+  aliases: entry.aliases ?? [],
   category: entry.category,
   en: entry.en,
   enAliases: entry.enAliases
@@ -432,7 +432,7 @@ export function searchDrugs(query: string): DrugInfo[] {
   const containsMatches: DrugInfo[] = [];
 
   for (const d of DRUGS) {
-    const faCandidates = [d.name, ...d.aliases].map(normalizePersianText);
+    const faCandidates = [d.name, ...(d.aliases ?? [])].map(normalizePersianText);
     const enCandidates = [d.en, ...(d.enAliases ?? [])]
       .filter((v): v is string => Boolean(v))
       .map(v => v.toLowerCase());

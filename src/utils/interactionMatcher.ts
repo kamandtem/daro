@@ -54,7 +54,7 @@ export function matchMedicationNameToDrug(rawName: string): DrugInfo | null {
   const enQ = trimmed.toLowerCase();
 
   const candidatesFor = (d: DrugInfo) => ({
-    fa: [d.name, ...d.aliases].map(normalizePersianText),
+    fa: [d.name, ...(d.aliases ?? [])].map(normalizePersianText),
     en: [d.en, ...(d.enAliases ?? [])]
       .filter((v): v is string => Boolean(v))
       .map(v => v.toLowerCase())

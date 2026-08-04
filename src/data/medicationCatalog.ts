@@ -45,8 +45,8 @@ export interface MedicationCatalogEntry {
   id: string;
   fa: string;
   en: string;
-  aliases: string[];
-  enAliases: string[];
+  aliases?: string[];
+  enAliases?: string[];
   category: string;
   /** توضیح کوتاه کاربرد دارو (نمایش در اتوکامپلیت و صفحه داروخانه) */
   use: string;
@@ -400,8 +400,8 @@ interface IndexedEntry {
 
 const SEARCH_INDEX: IndexedEntry[] = MEDICATION_CATALOG.map(entry => ({
   entry,
-  faCandidates: [entry.fa, ...entry.aliases].map(normalizePersianText),
-  enCandidates: [entry.en, ...entry.enAliases].filter(Boolean).map(v => v.toLowerCase())
+  faCandidates: [entry.fa, ...(entry.aliases ?? [])].map(normalizePersianText),
+  enCandidates: [entry.en, ...(entry.enAliases ?? [])].filter(Boolean).map(v => v.toLowerCase())
 }));
 
 const PERSIAN_CHAR_REGEX = /[\u0600-\u06FF]/;
