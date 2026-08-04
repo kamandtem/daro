@@ -4,6 +4,7 @@ import {
   Pill, 
   BarChart3,
   ShieldAlert,
+  Store,
   Moon, 
   Sun, 
   Send, 
@@ -271,6 +272,25 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
                   <Pill className="w-[18px] h-[18px]" />
                 </div>
                 <span>مدیریت داروها</span>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                onSelectTab('pharmacy');
+                onClose();
+              }}
+              className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl transition-all font-bold text-[15px] ${
+                currentTab === 'pharmacy'
+                  ? 'bg-gradient-to-r from-indigo-500 to-blue-500 text-white shadow-lg shadow-indigo-500/30'
+                  : 'bg-white/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <div className={`p-2 rounded-lg ${currentTab === 'pharmacy' ? 'bg-white/20' : 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600'}`}>
+                  <Store className="w-[18px] h-[18px]" />
+                </div>
+                <span>داروخانه</span>
               </div>
             </button>
 

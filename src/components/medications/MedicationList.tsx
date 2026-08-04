@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Medication, MedicationForm } from '../../types';
 import { toPersianNumbers } from '../../utils/persian';
-import { Pill, Droplet, Syringe, Pipette, Bandage, AlertTriangle, Plus, Trash2, Pencil, CheckCircle, Search, Filter, Clock, X, ShieldAlert } from 'lucide-react';
+import { Pill, Droplet, Syringe, Pipette, Bandage, AlertTriangle, Plus, Trash2, Pencil, CheckCircle, Search, Filter, Clock, X, ShieldAlert, PackageX } from 'lucide-react';
 import { MedicationInteractionCheckModal } from './MedicationInteractionCheckModal';
 
 interface MedicationListProps {
@@ -23,6 +23,17 @@ const formIcon = (form: Medication['form']): React.ElementType => {
     case 'قطره': return Pipette;
     case 'پماد': return Bandage;
     default: return Pill;
+  }
+};
+
+// برچسب کوتاه دلیل غیرفعال شدن — فقط وقتی دارو غیرفعال است و از طریق «مصرف
+// نکردم» با یک دلیل مشخص خارج از چرخه شده (نه خاموش‌کردن دستی).
+const pauseReasonLabel = (reason: NonNullable<Medication['pauseReason']>): string => {
+  switch (reason) {
+    case 'side_effects': return 'به دلیل عوارض دارو';
+    case 'doctor_advice': return 'به توصیه پزشک';
+    case 'awaiting_refill': return 'در انتظار تهیه مجدد';
+    default: return '';
   }
 };
 
@@ -204,19 +215,39 @@ export const MedicationList: React.FC<MedicationListProps> = ({
                     </div>
                   </div>
 
-                  {/* Active / Inactive Switch */}
-                  <div className="flex flex-col items-end gap-2 shrink-0">
+                  {/* Active / Inactive / Awaiting-refill Switch */}
+                  <div className="flex flex-col items-end gap-1 shrink-0">
                     <button
                       onClick={() => onToggleActive(med.id)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
                         med.isActive
                           ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300'
+                          : med.pauseReason === 'awaiting_refill'
+                          ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
                           : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400'
                       }`}
+                      title={med.pauseReason === 'awaiting_refill' ? 'با تهیه مجدد دارو، اینجا بزنید تا دوباره فعال شود' : undefined}
                     >
-                      <CheckCircle className="w-3.5 h-3.5" />
-                      <span>{med.isActive ? 'فعال' : 'غیرفعال'}</span>
+                      {med.isActive ? (
+                        <CheckCircle className="w-3.5 h-3.5" />
+                      ) : med.pauseReason === 'awaiting_refill' ? (
+                        <PackageX className="w-3.5 h-3.5" />
+                      ) : (
+                        <CheckCircle className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        {med.isActive
+                          ? 'فعال'
+                          : med.pauseReason === 'awaiting_refill'
+                          ? 'در انتظار تهیه'
+                          : 'غیرفعال'}
+                      </span>
                     </button>
+                    {!med.isActive && med.pauseReason && med.pauseReason !== 'awaiting_refill' && (
+                      <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                        {pauseReasonLabel(med.pauseReason)}
+                      </span>
+                    )}
                   </div>
                 </div>
 

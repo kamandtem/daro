@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bell, Menu, Activity, Clock, Sparkles } from 'lucide-react';
 import { toEnglishNumbers, toPersianNumbers } from '../../utils/persian';
 import { Medication, DoseLog } from '../../types';
+import { medicationTimeSlots, isDoseSlotResolvedToday } from '../../utils/doseSchedule';
 
 interface HeaderProps {
   onOpenMenu: () => void;
@@ -39,38 +40,38 @@ export const Header: React.FC<HeaderProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Today's adherence progress, kept in sync with the reports panel logic
+  // Today's adherence progress, kept in sync with the reports panel logic —
+  // computed per وعده (dose slot), not per medication, so a 3-times-a-day
+  // medication with only its morning dose taken still counts 2 pending وعده.
   const todayStr = new Date().toISOString().split('T')[0];
-  const todayLogs = logs.filter(l => l.date === todayStr);
   const activeMeds = medications.filter(m => m.isActive);
-  const pendingMeds = activeMeds.filter(m => {
-    const log = todayLogs.find(l => l.medId === m.id);
-    return !log || log.status === 'pending' || log.status === 'snoozed';
-  });
-  const totalTodayCount = activeMeds.length;
-  const completedTodayCount = totalTodayCount - pendingMeds.length;
-  const progressPercent = totalTodayCount > 0 ? Math.round((completedTodayCount / totalTodayCount) * 100) : 0;
-
-  // Find the next upcoming dose among today's pending medications
-  const now = new Date();
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  let nextMed: Medication | null = null;
-  let nextMedTime: string | null = null;
-  let bestDiff = Infinity;
-
-  pendingMeds.forEach(med => {
-    (med.times.length > 0 ? med.times : ['۰۸:۰۰']).forEach(t => {
-      const mins = timeToMinutes(t);
-      const diff = mins >= nowMinutes ? mins - nowMinutes : mins + 24 * 60 - nowMinutes;
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        nextMed = med;
-        nextMedTime = t;
+  const pendingSlots: { med: Medication; slotIndex: number; time: string }[] = [];
+  activeMeds.forEach(med => {
+    medicationTimeSlots(med).forEach((time, slotIndex) => {
+      if (!isDoseSlotResolvedToday(med.id, slotIndex, logs, todayStr)) {
+        pendingSlots.push({ med, slotIndex, time });
       }
     });
   });
+  const totalTodayCount = activeMeds.reduce((sum, m) => sum + medicationTimeSlots(m).length, 0);
+  const completedTodayCount = totalTodayCount - pendingSlots.length;
+  const progressPercent = totalTodayCount > 0 ? Math.round((completedTodayCount / totalTodayCount) * 100) : 0;
 
-  const badgeCount = pendingMeds.length;
+  // Find the next upcoming dose among today's pending وعده‌ها. Built once as an
+  // immutable value (instead of two mutable `let`s reassigned inside a loop) so
+  // TypeScript can correctly narrow it as non-null inside the JSX below.
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const nextDose = pendingSlots.reduce<{ med: Medication; time: string; diff: number } | null>(
+    (closest, { med, time }) => {
+      const mins = timeToMinutes(time);
+      const diff = mins >= nowMinutes ? mins - nowMinutes : mins + 24 * 60 - nowMinutes;
+      return !closest || diff < closest.diff ? { med, time, diff } : closest;
+    },
+    null
+  );
+
+  const badgeCount = pendingSlots.length;
 
   return (
     <header className="sticky top-2 z-40 px-3 sm:px-6 transition-all duration-200">
@@ -147,13 +148,11 @@ export const Header: React.FC<HeaderProps> = ({
 
               {/* Next dose row */}
               <div className="border-t border-slate-100 dark:border-slate-800 pt-3.5">
-                {nextMed && nextMedTime ? (
+                {nextDose ? (
                   <button
                     type="button"
                     onClick={() => {
-                      if (nextMed) {
-                        onOpenReminder?.(nextMed.id);
-                      }
+                      onOpenReminder?.(nextDose.med.id);
                       setIsPanelOpen(false);
                     }}
                     className="w-full flex items-center gap-3 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100/80 dark:hover:bg-teal-950/60 rounded-2xl p-3 text-right transition-colors active:scale-[0.98]"
@@ -166,7 +165,7 @@ export const Header: React.FC<HeaderProps> = ({
                         نوبت بعدی
                       </span>
                       <p className="font-black text-slate-800 dark:text-white text-sm truncate">
-                        {nextMed.name} - ساعت {toPersianNumbers(nextMedTime)}
+                        {nextDose.med.name} - ساعت {toPersianNumbers(nextDose.time)}
                       </p>
                     </div>
                   </button>

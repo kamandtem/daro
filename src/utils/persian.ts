@@ -32,7 +32,7 @@ export function toEnglishNumbers(str: string): string {
  * - lower-case کردن (برای بخش‌های لاتین احتمالی داخل نام)
  *
  * این تابع محل مشترک نرمال‌سازی متن فارسی برای کل پروژه است (استفاده‌شده در
- * src/data/medicationNames.ts و src/data/interactionsData.ts) تا از تکرار
+ * src/data/medicationCatalog.ts و src/data/interactionsData.ts) تا از تکرار
  * پیاده‌سازی در چند فایل جلوگیری شود.
  */
 export function normalizePersianText(text: string): string {

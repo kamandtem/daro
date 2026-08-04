@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Clock } from 'lucide-react';
 import { toPersianNumbers, toEnglishNumbers, PERSIAN_WEEKDAYS } from '../../utils/persian';
-import { WheelPicker, WheelPickerItem, WHEEL_ITEM_HEIGHT } from './WheelPicker';
+import { WheelPicker, WheelPickerItem } from './WheelPicker';
+import { ClockFacePicker } from './ClockFacePicker';
 import { FrequencyType } from '../../types';
 
 interface CylinderTimePickerProps {
@@ -72,17 +73,14 @@ export const computeWeekdaySchedule = (intervalDays: number): { upcoming: string
   return { upcoming, allDays: Array.from(uniqueDays) };
 };
 
-const hourItems: WheelPickerItem[] = Array.from({ length: 24 }, (_, i) => ({
-  value: i,
-  label: toPersianNumbers(i.toString().padStart(2, '0'))
-}));
+// Curated, clinically-common repeat intervals for the "هر چند ساعت" pattern —
+// replaces the old free 0.5–12h half-hour wheel as the default choice, since in
+// practice almost nobody needs anything outside these values for a home/outpatient
+// reminder app. The fine-grained wheel below is now only shown behind "دلخواه" for
+// the rare exception.
+const CURATED_INTERVAL_HOURS = [2, 3, 4, 6, 8, 12];
 
-const minuteItems: WheelPickerItem[] = Array.from({ length: 12 }, (_, i) => ({
-  value: i * 5,
-  label: toPersianNumbers((i * 5).toString().padStart(2, '0'))
-}));
-
-// 0.5h .. 12h in half-hour steps
+// 0.5h .. 12h in half-hour steps — only used for the "دلخواه" (custom) sub-picker now.
 const intervalHourItems: WheelPickerItem[] = Array.from({ length: 24 }, (_, i) => {
   const v = (i + 1) * 0.5;
   const isWhole = Number.isInteger(v);
@@ -120,43 +118,6 @@ const TurnChip: React.FC<{ children: React.ReactNode; onRemove?: () => void }> =
   </span>
 );
 
-// Compact 24-hour hour/minute wheel row, reused wherever a time-of-day needs to be picked.
-// Important: this wrapper must NOT constrain height/overflow itself — WheelPicker already
-// manages its own scroll window. Doing so previously clipped the reel and made the
-// "selected" value appear to hover between two rows.
-const ClockWheelRow: React.FC<{ hour: number; minute: number; onChangeHour: (v: number) => void; onChangeMinute: (v: number) => void }> = ({
-  hour,
-  minute,
-  onChangeHour,
-  onChangeMinute
-}) => (
-  <div
-    className="relative mx-auto max-w-xs flex items-center justify-center select-none dir-ltr bg-slate-900 rounded-3xl px-3 py-2"
-    style={{ direction: 'ltr' }}
-  >
-    <div
-      className="absolute inset-x-3 top-1/2 rounded-2xl bg-transparent pointer-events-none z-0 border-2 border-indigo-500"
-      style={{ height: WHEEL_ITEM_HEIGHT, marginTop: -WHEEL_ITEM_HEIGHT / 2 }}
-    />
-    <div className="grid grid-cols-2 w-full relative z-10 text-center font-bold">
-      <WheelPicker
-        items={hourItems}
-        value={hour}
-        onChange={onChangeHour}
-        accentClassName="text-white"
-        valueClassName="text-white"
-      />
-      <WheelPicker
-        items={minuteItems}
-        value={minute}
-        onChange={onChangeMinute}
-        accentClassName="text-white"
-        valueClassName="text-white"
-      />
-    </div>
-  </div>
-);
-
 export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
   frequency,
   selectedTimes,
@@ -180,12 +141,20 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
   const [hour, setHour] = useState<number>(initial?.h ?? 9);
   const [minute, setMinute] = useState<number>(initial?.m ?? 0);
 
+  // "هر چند ساعت": کاربر یا یکی از بازه‌های رایج پزشکی رو با یک لمس انتخاب می‌کنه،
+  // یا «دلخواه» رو می‌زنه تا چرخ ساعتِ دقیق (نیم‌ساعت به نیم‌ساعت) باز بشه. اگه مقدار
+  // فعلی از قبل یکی از بازه‌های رایج نبود (مثلاً موقع ویرایش یک داروی قدیمی‌تر)،
+  // حالت دلخواه به‌صورت پیش‌فرض باز می‌مونه تا مقدارش گم نشه.
+  const [isCustomInterval, setIsCustomInterval] = useState<boolean>(
+    !CURATED_INTERVAL_HOURS.includes(intervalHours)
+  );
+
   const addCurrentClockTime = () => {
     const timeStr = `${toPersianNumbers(hour.toString().padStart(2, '0'))}:${toPersianNumbers(minute.toString().padStart(2, '0'))}`;
     onAddTime(timeStr);
   };
 
-  // "Schedule starts now" was pressed — jump the clock wheel to this exact moment and,
+  // "Schedule starts now" (or a custom start time) was applied — jump the clock face to this exact moment and,
   // for the daily / specific-weekday modes, add it right away so the added turns update instantly.
   const lastAppliedStart = React.useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -212,12 +181,54 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
     return (
       <div className="bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-4 shadow-inner">
         {/* Free-standing title — not squeezed inside the wheel's fixed-height row */}
-        <p className="text-center text-sm font-black text-slate-700 dark:text-slate-200 mb-2">
+        <p className="text-center text-sm font-black text-slate-700 dark:text-slate-200 mb-3">
           هر <span className="text-teal-600 dark:text-teal-400">{toPersianNumbers(isWhole ? intervalHours : intervalHours.toFixed(1))}</span> ساعت
         </p>
-        <div className="flex items-center justify-center">
-          <WheelPicker items={intervalHourItems} value={intervalHours} onChange={onChangeIntervalHours} loop />
+
+        {/* Curated common intervals — one tap, no wheel-scrolling needed for the vast
+            majority of doses. */}
+        <div className="flex flex-wrap gap-2 justify-center">
+          {CURATED_INTERVAL_HOURS.map(h => {
+            const active = !isCustomInterval && intervalHours === h;
+            return (
+              <button
+                key={h}
+                type="button"
+                onClick={() => {
+                  setIsCustomInterval(false);
+                  onChangeIntervalHours(h);
+                }}
+                className={`px-4 py-2 rounded-2xl text-sm font-bold border transition-all ${
+                  active
+                    ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white border-transparent shadow-md'
+                    : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-300'
+                }`}
+              >
+                هر {toPersianNumbers(h)} ساعت
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setIsCustomInterval(true)}
+            className={`px-4 py-2 rounded-2xl text-sm font-bold border transition-all ${
+              isCustomInterval
+                ? 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white border-transparent shadow-md'
+                : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-300'
+            }`}
+          >
+            دلخواه
+          </button>
         </div>
+
+        {/* Fine-grained (نیم‌ساعت به نیم‌ساعت) wheel — فقط برای موارد خاص که هیچ‌کدام
+            از بازه‌های رایج بالا مناسب نبود. */}
+        {isCustomInterval && (
+          <div className="flex items-center justify-center mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/70">
+            <WheelPicker items={intervalHourItems} value={intervalHours} onChange={onChangeIntervalHours} loop />
+          </div>
+        )}
+
         <AddedTurnsRow>
           {preview.map((t, i) => (
             <TurnChip key={`${t}-${i}`}>{toPersianNumbers(t)}</TurnChip>
@@ -246,7 +257,7 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
 
         <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2">
           <p className="text-center text-xs font-bold text-slate-500 dark:text-slate-400">ساعت دقیق مصرف در آن روزها</p>
-          <ClockWheelRow hour={hour} minute={minute} onChangeHour={setHour} onChangeMinute={setMinute} />
+          <ClockFacePicker hour={hour} minute={minute} onChangeHour={setHour} onChangeMinute={setMinute} />
           <div className="flex items-center justify-center">
             <button
               type="button"
@@ -267,7 +278,7 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
           </div>
         ) : (
           <p className="text-center text-[11px] font-bold text-amber-600 dark:text-amber-400 pt-3 mt-1 border-t border-slate-200/70 dark:border-slate-700/70">
-            هنوز ساعتی اضافه نشده — بعد از تنظیم چرخ ساعت، دکمهٔ «افزودن این زمان» را بزنید.
+            هنوز ساعتی اضافه نشده — بعد از تنظیم ساعت گرد، دکمهٔ «افزودن این زمان» را بزنید.
           </p>
         )}
 
@@ -293,7 +304,7 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
 
         <div className="mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2">
           <p className="text-center text-xs font-bold text-slate-500 dark:text-slate-400">ساعت دقیق مصرف در آن روز</p>
-          <ClockWheelRow hour={hour} minute={minute} onChangeHour={setHour} onChangeMinute={setMinute} />
+          <ClockFacePicker hour={hour} minute={minute} onChangeHour={setHour} onChangeMinute={setMinute} />
           <div className="flex items-center justify-center">
             <button
               type="button"
@@ -314,7 +325,7 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
           </div>
         ) : (
           <p className="text-center text-[11px] font-bold text-amber-600 dark:text-amber-400 pt-3 mt-1 border-t border-slate-200/70 dark:border-slate-700/70">
-            هنوز ساعتی اضافه نشده — بعد از تنظیم چرخ ساعت، دکمهٔ «افزودن این زمان» را بزنید.
+            هنوز ساعتی اضافه نشده — بعد از تنظیم ساعت گرد، دکمهٔ «افزودن این زمان» را بزنید.
           </p>
         )}
 
@@ -331,7 +342,7 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
   // Mode: every day, 24-hour clock
   return (
     <div className="bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-4 shadow-inner">
-      <ClockWheelRow hour={hour} minute={minute} onChangeHour={setHour} onChangeMinute={setMinute} />
+      <ClockFacePicker hour={hour} minute={minute} onChangeHour={setHour} onChangeMinute={setMinute} />
 
       <div className="mt-3 flex items-center justify-center">
         <button
@@ -350,7 +361,7 @@ export const CylinderTimePicker: React.FC<CylinderTimePickerProps> = ({
           ))
         ) : (
           <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
-            هنوز ساعتی اضافه نشده — بعد از تنظیم چرخ ساعت، دکمهٔ «افزودن این زمان» را بزنید.
+            هنوز ساعتی اضافه نشده — بعد از تنظیم ساعت گرد، دکمهٔ «افزودن این زمان» را بزنید.
           </span>
         )}
       </AddedTurnsRow>

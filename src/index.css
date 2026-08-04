@@ -88,4 +88,19 @@
   outline: none !important;
 }
 
+/* Onboarding illustrations (inlined SVGs) — scale to fill their container
+   regardless of the intrinsic width/height baked into the source SVG. */
+.onboarding-illustration {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.onboarding-illustration svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 

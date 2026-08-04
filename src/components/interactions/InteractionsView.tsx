@@ -22,10 +22,7 @@ import {
 import { toPersianNumbers } from '../../utils/persian';
 
 // چند داروی پرمصرف برای دسترسی سریع در حالت مرور
-const QUICK_PICK_IDS = [
-  'warfarin', 'ibuprofen', 'tramadol', 'alprazolam', 'sertraline',
-  'metronidazole', 'sildenafil', 'simvastatin', 'levothyroxine', 'aspirin'
-];
+const QUICK_PICK_IDS = ['warfarin', 'ibuprofen', 'tramadol', 'alprazolam', 'sertraline'];
 
 export interface ResultRowProps {
   result: DrugInteractionResult;
@@ -58,18 +55,14 @@ export const ResultRow: React.FC<ResultRowProps> = ({ result }) => {
         </div>
 
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${isDanger ? 'bg-rose-500' : 'bg-amber-400'}`}
+            >
+              <span className="sr-only">{isDanger ? 'خطرناک' : 'نیازمند احتیاط'}</span>
+            </span>
             <span className="font-black text-slate-800 dark:text-slate-100 text-sm">
               {result.label}
-            </span>
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                isDanger
-                  ? 'bg-rose-500 text-white'
-                  : 'bg-amber-400 text-white'
-              }`}
-            >
-              {isDanger ? '🔴 خطرناک' : '🟡 احتیاط'}
             </span>
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 truncate">
@@ -361,7 +354,7 @@ const BrowseAllSection: React.FC = () => {
         >
           <span className="font-black text-rose-600 dark:text-rose-400 text-sm flex items-center gap-1.5">
             <AlertTriangle className="w-4 h-4" />
-            🔴 تداخلات خطرناک ({toPersianNumbers(dangerItems.length)})
+            تداخلات خطرناک ({toPersianNumbers(dangerItems.length)})
           </span>
           <ChevronDown className={`w-4 h-4 text-rose-400 transition-transform ${open === 'danger' ? 'rotate-180' : ''}`} />
         </button>
@@ -380,7 +373,7 @@ const BrowseAllSection: React.FC = () => {
         >
           <span className="font-black text-amber-600 dark:text-amber-400 text-sm flex items-center gap-1.5">
             <Info className="w-4 h-4" />
-            🟡 موارد نیازمند احتیاط ({toPersianNumbers(cautionItems.length)})
+            موارد نیازمند احتیاط ({toPersianNumbers(cautionItems.length)})
           </span>
           <ChevronDown className={`w-4 h-4 text-amber-400 transition-transform ${open === 'caution' ? 'rotate-180' : ''}`} />
         </button>

@@ -4,8 +4,10 @@ import { toPersianNumbers, toEnglishNumbers } from '../../utils/persian';
 import { Pill, Droplet, Syringe, Pipette, Bandage, Package, Plus, X, CheckCircle2, Camera, ChevronDown, Check, Pencil } from 'lucide-react';
 import { CylinderTimePicker, computeIntervalTimes, computeIntervalTimesFromClock, computeWeekdaySchedule } from '../common/CylinderTimePicker';
 import { WheelPicker, WheelPickerItem } from '../common/WheelPicker';
+import { ScheduleStartAtPicker } from './ScheduleStartAtPicker';
 import { resizeImageFile } from '../../utils/image';
-import { searchMedicationNames, MedicationNameEntry } from '../../data/medicationNames';
+import { searchMedicationCatalog, getCatalogEntryById, MedicationCatalogEntry } from '../../data/medicationCatalog';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 
 interface AddMedicationWizardProps {
   onAddMedication: (med: Medication) => void;
@@ -17,6 +19,12 @@ interface AddMedicationWizardProps {
   initialDose?: string;
   initialTimes?: string[];
   initialInstructions?: string;
+  /** وقتی از صفحه‌ی «داروخانه» با دکمه‌ی «افزودن به داروهای من» باز می‌شود، id این
+   *  دارو در دیتابیس مرکزی از پیش مشخص است — دیگر نیازی به تطبیق fuzzy نیست. */
+  initialCatalogId?: string;
+  /** وقتی از Bottom Sheet «مصرف نکردم» (دلیل «زمان مصرف مناسب نیست») باز می‌شود،
+   *  پنل مستقیماً روی بخش «زمان مصرف» اسکرول و هایلایت می‌شود. */
+  focusSection?: 'times';
 }
 
 type DoseType = 'count' | 'ml' | 'ftu';
@@ -75,21 +83,47 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
   initialName = '',
   initialForm = 'قرص',
   initialTimes = [],
-  initialInstructions = ''
+  initialInstructions = '',
+  initialCatalogId,
+  focusSection
 }) => {
   const isEditing = !!editMedication;
   const parsedDose = editMedication ? parseDoseForEdit(editMedication.dose, editMedication.form) : null;
 
   const [name, setName] = useState(editMedication?.name ?? initialName);
-  const [form, setForm] = useState<MedicationForm>(editMedication?.form ?? initialForm);
+  const [catalogId, setCatalogId] = useState<string | undefined>(editMedication?.catalogId ?? initialCatalogId);
+  // اگر این دارو از داروخانه (initialCatalogId) پیش‌پرشده و آن محصول فقط با یک
+  // فرم مشخص عرضه می‌شود (مثل قطره چشمی/آمپول/پماد)، همان فرم پیش‌فرض می‌شود.
+  const initialCatalogEntry = catalogId ? getCatalogEntryById(catalogId) : undefined;
+  const [form, setForm] = useState<MedicationForm>(
+    editMedication?.form ?? initialCatalogEntry?.availableForms?.[0] ?? initialForm
+  );
+
+  // وقتی داروی انتخاب‌شده (از اتوکامپلیت یا داروخانه) فقط یک فرم مشخص دارد،
+  // انتخاب فرم برای کاربر قفل می‌شود — چون در واقعیت آن دارو با فرم دیگری
+  // وجود ندارد (مثل قطره چشمی که هرگز قرص نیست).
+  const selectedCatalogEntry = catalogId ? getCatalogEntryById(catalogId) : undefined;
+  const lockedForms = selectedCatalogEntry?.availableForms;
   const [frequency, setFrequency] = useState<FrequencyType>(editMedication?.frequency ?? 'هر چند ساعت');
   const [isFrequencyOpen, setIsFrequencyOpen] = useState(false);
   const frequencyRef = useRef<HTMLDivElement>(null);
+  // بخش «زمان مصرف» — وقتی focusSection === 'times' باشد (باز شدن از Bottom Sheet
+  // «مصرف نکردم» → «زمان مصرف مناسب نیست»)، پنل مستقیماً به همین بخش اسکرول و
+  // چند لحظه هایلایت می‌شود تا کاربر بلافاصله متوجه‌ی محل تغییر ساعت یادآوری شود.
+  const timesSectionRef = useRef<HTMLDivElement>(null);
+  const [highlightTimesSection, setHighlightTimesSection] = useState(false);
 
-  // Medication name autocomplete (offline suggestion list, prefix-matched)
-  const [nameSuggestions, setNameSuggestions] = useState<MedicationNameEntry[]>([]);
+  // Medication name autocomplete (offline suggestion list, prefix-matched) — the
+  // search itself is debounced so it doesn't re-scan the catalog on every single
+  // keystroke, only once typing pauses for a moment.
+  const [nameQuery, setNameQuery] = useState(editMedication?.name ?? initialName);
+  const debouncedNameQuery = useDebouncedValue(nameQuery, 200);
+  const [nameSuggestions, setNameSuggestions] = useState<MedicationCatalogEntry[]>([]);
   const [isNameSuggestOpen, setIsNameSuggestOpen] = useState(false);
   const nameSuggestRef = useRef<HTMLDivElement>(null);
+  // Only auto-open the suggestion dropdown from real typing, not from the initial
+  // value when opening the wizard to edit an existing medication.
+  const hasTypedNameRef = useRef(false);
 
   // Repeat pattern fine-tuning (used by the "هر چند ساعت" / "روزهای هفته" schedule modes)
   const [intervalHours, setIntervalHours] = useState<number>(editMedication?.customIntervalHours ?? 8);
@@ -159,21 +193,55 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Update the offline autocomplete suggestions as the user types the medication name
+  // اگر پنل از Bottom Sheet «مصرف نکردم» با focusSection="times" باز شده باشد،
+  // یک لحظه بعد از رندر (تا لیاوت نهایی شود) به بخش «زمان مصرف» اسکرول می‌کنیم
+  // و برای چند ثانیه هایلایتش می‌کنیم؛ فقط یک‌بار در باز شدن پنل، نه با هر رندر.
+  useEffect(() => {
+    if (focusSection !== 'times') return;
+    const scrollId = setTimeout(() => {
+      timesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setHighlightTimesSection(true);
+    }, 250);
+    const clearHighlightId = setTimeout(() => setHighlightTimesSection(false), 2600);
+    return () => {
+      clearTimeout(scrollId);
+      clearTimeout(clearHighlightId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusSection]);
+
+  // Typing updates the name immediately (so the input feels responsive) but only
+  // queues a debounced search — the actual catalog scan runs ~200ms after the user
+  // pauses, not on every keystroke.
   const handleNameChange = (value: string) => {
     setName(value);
-    if (!value.trim()) {
+    setNameQuery(value);
+    hasTypedNameRef.current = true;
+    // A manual edit invalidates any previously-selected catalog match; if the
+    // user picks a suggestion again below, this gets set back.
+    setCatalogId(undefined);
+  };
+
+  useEffect(() => {
+    if (!hasTypedNameRef.current || !debouncedNameQuery.trim()) {
       setNameSuggestions([]);
       setIsNameSuggestOpen(false);
       return;
     }
-    const results = searchMedicationNames(value);
+    const results = searchMedicationCatalog(debouncedNameQuery, 7);
     setNameSuggestions(results);
     setIsNameSuggestOpen(results.length > 0);
-  };
+  }, [debouncedNameQuery]);
 
-  const selectNameSuggestion = (entry: MedicationNameEntry) => {
+  const selectNameSuggestion = (entry: MedicationCatalogEntry) => {
     setName(entry.fa);
+    setNameQuery(entry.fa);
+    setCatalogId(entry.id);
+    // اگر این دارو فرم مشخص و بدون ابهامی دارد، همان فرم به‌طور خودکار انتخاب
+    // می‌شود (بقیه‌ی گزینه‌ها در UI پایین‌تر غیرفعال می‌شوند).
+    if (entry.availableForms && entry.availableForms.length > 0) {
+      setForm(entry.availableForms[0]);
+    }
     setNameSuggestions([]);
     setIsNameSuggestOpen(false);
   };
@@ -268,6 +336,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
       const updatedMed: Medication = {
         ...editMedication,
         name: name.trim(),
+        catalogId,
         form,
         dose: doseText,
         times: computedTimes,
@@ -292,6 +361,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
     const newMed: Medication = {
       id: 'med_' + Math.random().toString(36).substring(2, 9),
       name: name.trim(),
+      catalogId,
       form,
       dose: doseText,
       times: computedTimes,
@@ -406,14 +476,18 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                 {forms.map(f => {
                   const Icon = f.icon;
                   const isActive = form === f.id;
+                  const isLocked = !!lockedForms && !lockedForms.includes(f.id);
                   return (
                     <button
                       type="button"
                       key={f.id}
-                      onClick={() => setForm(f.id)}
+                      disabled={isLocked}
+                      onClick={() => !isLocked && setForm(f.id)}
                       className={`flex flex-col items-center justify-center gap-0.5 py-2 px-1 rounded-xl border transition-all ${
                         isActive
                           ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-700 dark:text-emerald-300 font-bold shadow-sm'
+                          : isLocked
+                          ? 'bg-slate-50 dark:bg-slate-900/40 border-slate-100 dark:border-slate-800 text-slate-300 dark:text-slate-600 opacity-50 cursor-not-allowed'
                           : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50'
                       }`}
                     >
@@ -423,6 +497,11 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                   );
                 })}
               </div>
+              {lockedForms && (
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium mt-1.5">
+                  این دارو فقط به همین شکل موجود است.
+                </p>
+              )}
             </div>
 
             <div>
@@ -533,7 +612,14 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
             </div>
 
             {/* STEP 3: Times (frequency-aware schedule picker) */}
-            <div className="space-y-3">
+            <div
+              ref={timesSectionRef}
+              className={`space-y-3 rounded-3xl transition-all duration-500 ${
+                highlightTimesSection
+                  ? 'ring-2 ring-teal-400 dark:ring-teal-500 ring-offset-2 ring-offset-white dark:ring-offset-slate-900 bg-teal-50/60 dark:bg-teal-950/30 p-3 -m-3'
+                  : ''
+              }`}
+            >
               <label className="block text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300">
                 {frequency === 'هر روز'
                   ? 'ساعت دقیق مصرف دارو'
@@ -569,24 +655,7 @@ export const AddMedicationWizard: React.FC<AddMedicationWizardProps> = ({
                   (روز مشخص، هر چند روز، ماهانه) کاربر خودش ساعت دقیق را انتخاب می‌کند و
                   همان ملاک است، پس این دکمه بی‌معناست. */}
               {frequency === 'هر چند ساعت' && (
-                <button
-                  type="button"
-                  onClick={() => setScheduleStartAt(new Date().toISOString())}
-                  className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl text-xs font-bold border transition-all ${
-                    scheduleStartAt
-                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-white dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50'
-                  }`}
-                >
-                  {scheduleStartAt ? (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      زمان‌بندی از هم‌اکنون آغاز شد
-                    </>
-                  ) : (
-                    'شروع زمان‌بندی از هم‌اکنون آغاز شود'
-                  )}
-                </button>
+                <ScheduleStartAtPicker scheduleStartAt={scheduleStartAt} onChangeScheduleStartAt={setScheduleStartAt} />
               )}
             </div>
 

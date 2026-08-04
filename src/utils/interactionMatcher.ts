@@ -8,7 +8,8 @@ import {
   DRUGS,
   DrugInfo,
   DRUG_DRUG_INTERACTIONS,
-  InteractionSeverity
+  InteractionSeverity,
+  getDrugById
 } from '../data/interactionsData';
 
 export interface MatchedUserMedication {
@@ -91,6 +92,21 @@ export function matchMedicationNameToDrug(rawName: string): DrugInfo | null {
 }
 
 /**
+ * دارویی که کاربر واقعاً ثبت کرده را به یک رکورد DrugInfo وصل می‌کند. اگر این دارو
+ * از اتوکامپلیت یا بخش «داروخانه» انتخاب شده باشد، `catalogId` روی آن ثبت شده و
+ * تطبیق مستقیم و قطعی با id انجام می‌شود (نه حدس‌زدن بر اساس شباهت متن). فقط
+ * وقتی catalogId موجود نیست (مثلاً دارویی که کاربر آزادانه تایپ کرده) به تطبیق
+ * fuzzy نام برمی‌گردیم.
+ */
+export function getDrugForMedication(med: Medication): DrugInfo | null {
+  if (med.catalogId) {
+    const byId = getDrugById(med.catalogId);
+    if (byId) return byId;
+  }
+  return matchMedicationNameToDrug(med.name);
+}
+
+/**
  * داروهای واقعی ثبت‌شده‌ی کاربر را می‌گیرد، هرکدام را (در صورت امکان) به یک داروی
  * شناخته‌شده در دیتابیس تداخلات وصل می‌کند و همه‌ی تداخلات موجود بین جفت‌داروهای
  * واقعاً ثبت‌شده را برمی‌گرداند. داروهایی که قابل تطبیق نبودند، در نتیجه نهایی به
@@ -102,7 +118,7 @@ export function checkUserMedicationInteractions(medications: Medication[]): User
   const unmatched: Medication[] = [];
 
   for (const med of medications) {
-    const drug = matchMedicationNameToDrug(med.name);
+    const drug = getDrugForMedication(med);
     if (drug) {
       matched.push({ medication: med, drug });
     } else {

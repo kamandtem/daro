@@ -50,35 +50,21 @@ export const INITIAL_DOSE_LOGS: DoseLog[] = [];
 export const ONBOARDING_SLIDES: OnboardingSlide[] = [
   {
     id: 1,
-    title: 'داروهات رو هیچ وقت فراموش نکن 💊',
-    description: 'داروتو با یادآورهای هوشمند و نوتیفیکیشن‌های سر وقت، زمان دقیق مصرف هر دارو را به تو یادآوری می‌کند.',
-    badge: 'مدیریت هوشمند زمان',
-    gradient: 'from-blue-600 to-indigo-700',
-    iconType: 'meds'
+    title: 'تو دیگه داروهاتو فراموش نمی‌کنی',
+    description: 'داروتو با یادآورهای هوشمند، درست سر وقت بهت خبر می‌ده که نوبت مصرف کدوم داروئه.',
+    illustration: 'reminders'
   },
   {
     id: 2,
-    title: 'برنامه مصرفت همیشه منظم باشه ⏰',
-    description: 'زمان مصرف داروها را با چند کلیک ساده تنظیم کن، گزارشات دقیق مصرف و نمودارهای پایبندی به درمان را مشاهده کن.',
-    badge: 'گزارش‌گیری دقیق',
-    gradient: 'from-emerald-600 to-teal-700',
-    iconType: 'schedule'
+    title: 'اکثر داروهای پرکاربرد اینجا جمع شدن',
+    description: 'صدها داروی رایج به همراه راهنمای مصرفشون توی بانک داروییِ داروتو در دسترسته؛ خیالت راحت باشه.',
+    illustration: 'medicationBank'
   },
   {
     id: 3,
-    title: 'مراقب عزیزانت باش ❤️',
-    description: 'وضعیت مصرف داروی والدین، سالمندان و کودکان خانواده را به صورت زنده مدیریت و پیگیری کن.',
-    badge: 'حالت اختصاصی خانواده',
-    gradient: 'from-rose-600 to-pink-700',
-    iconType: 'family'
-  },
-  {
-    id: 4,
-    title: 'هیچ‌وقت دارو تمام نشود 🔔',
-    description: 'موجودی هر دارو را زیر نظر داشته باش و پیش از تمام شدنش، هشدار به‌موقع دریافت کن.',
-    badge: 'کنترل موجودی هوشمند',
-    gradient: 'from-purple-600 to-indigo-800',
-    iconType: 'stock'
+    title: 'تداخلات دارویی رو هم برات بررسی می‌کنیم',
+    description: 'قبل از مصرف چند دارو با هم، داروتو تداخل احتمالی بینشون رو برات چک می‌کنه.',
+    illustration: 'interactions'
   }
 ];
 

@@ -1,8 +1,8 @@
 import React from 'react';
 import { Medication, DoseLog } from '../../types';
 import { toPersianNumbers, PERSIAN_WEEKDAYS } from '../../utils/persian';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area, CartesianGrid } from 'recharts';
-import { BarChart3, Calendar } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, AreaChart, Area, CartesianGrid } from 'recharts';
+import { BarChart3, Calendar, CheckCircle2, XCircle, BellOff } from 'lucide-react';
 
 interface ReportsViewProps {
   medications: Medication[];
@@ -16,9 +16,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
   const todayStr = new Date().toISOString().split('T')[0];
   const todayLogs = logs.filter(l => l.date === todayStr);
   const takenToday = todayLogs.filter(l => l.status === 'taken').length;
+  // `skipped` = the user made an active decision not to take the dose (behavioral).
+  // `missed` = the dose deadline passed with no user action at all (likely a
+  // reminder/UX problem on the app's side, not a user decision). Kept as two
+  // separate counters throughout this view instead of folding both into "not taken".
+  const skippedToday = todayLogs.filter(l => l.status === 'skipped').length;
+  const missedToday = todayLogs.filter(l => l.status === 'missed').length;
   const todayAdherence = totalMeds > 0 ? Math.min(100, Math.round((takenToday / totalMeds) * 100)) : 0;
 
-  // Real per-day adherence for the current calendar week (Saturday through Friday,
+  // Real per-day breakdown for the current calendar week (Saturday through Friday,
   // the week containing today), built strictly from the user's own dose logs
   // (grouped by their actual `date` field) — days with no logged doses correctly
   // show 0%, nothing here is simulated/decorative.
@@ -39,18 +45,28 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
     const dateStr = d.toISOString().split('T')[0];
     const dayLogs = logs.filter(l => l.date === dateStr);
     const dayTaken = dayLogs.filter(l => l.status === 'taken').length;
+    const daySkipped = dayLogs.filter(l => l.status === 'skipped').length;
+    const dayMissed = dayLogs.filter(l => l.status === 'missed').length;
     // Prefer today's active-medication count as the expected-doses denominator;
     // for other days (where the medication list may have since changed) fall back
     // to however many doses were actually logged that day.
     const dayExpected = totalMeds > 0 ? totalMeds : dayLogs.length;
-    const rate = dayExpected > 0 ? Math.min(100, Math.round((dayTaken / dayExpected) * 100)) : 0;
+    const rate = (n: number) => (dayExpected > 0 ? Math.min(100, Math.round((n / dayExpected) * 100)) : 0);
     return {
       name: PERSIAN_WEEKDAYS[weekdayOffset],
-      adherence: rate,
+      adherence: rate(dayTaken),
+      takenRate: rate(dayTaken),
+      skippedRate: rate(daySkipped),
+      missedRate: rate(dayMissed),
       taken: dayTaken,
+      skipped: daySkipped,
+      missed: dayMissed,
       total: dayExpected
     };
   });
+
+  const weekSkippedTotal = weeklyData.reduce((sum, d) => sum + d.skipped, 0);
+  const weekMissedTotal = weeklyData.reduce((sum, d) => sum + d.missed, 0);
 
   return (
     <div className="w-full max-w-3xl mx-auto py-4 px-3 sm:px-4 pb-24 space-y-6">
@@ -100,6 +116,35 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
               {toPersianNumbers(takenToday)} از {toPersianNumbers(totalMeds)} نوبت مصرف شده
             </p>
           </div>
+
+          {/* taken / skipped / missed breakdown — kept as three separate counters
+              so a spike in "رد شده" (a user decision) never gets mixed into
+              "فراموش شده" (a reminder/UX problem), or vice‌versa. */}
+          <div className="grid grid-cols-3 gap-2 mt-4">
+            <div className="bg-white/15 backdrop-blur-md rounded-2xl px-2 py-2.5 text-center">
+              <CheckCircle2 className="w-4 h-4 mx-auto mb-1 text-emerald-200" />
+              <p className="text-base font-black">{toPersianNumbers(takenToday)}</p>
+              <p className="text-[10px] font-bold text-slate-100/90">مصرف شده</p>
+            </div>
+            <div className="bg-white/15 backdrop-blur-md rounded-2xl px-2 py-2.5 text-center">
+              <XCircle className="w-4 h-4 mx-auto mb-1 text-amber-200" />
+              <p className="text-base font-black">{toPersianNumbers(skippedToday)}</p>
+              <p className="text-[10px] font-bold text-slate-100/90">رد شده</p>
+            </div>
+            <div className="bg-white/15 backdrop-blur-md rounded-2xl px-2 py-2.5 text-center">
+              <BellOff className="w-4 h-4 mx-auto mb-1 text-rose-200" />
+              <p className="text-base font-black">{toPersianNumbers(missedToday)}</p>
+              <p className="text-[10px] font-bold text-slate-100/90">فراموش شده</p>
+            </div>
+          </div>
+
+          {(skippedToday > 0 || missedToday > 0) && (
+            <p className="text-[11px] text-slate-100/90 font-medium mt-3 bg-white/10 rounded-xl px-3 py-2">
+              {missedToday > skippedToday
+                ? 'دوزهای «فراموش‌شده» امروز بیشتر از موارد «رد شده»‌ست — احتمالاً یادآورها را باید بررسی کرد.'
+                : 'بیشتر دوزهای مصرف‌نشده‌ی امروز آگاهانه «رد شده»‌اند، نه فراموش.'}
+            </p>
+          )}
         </div>
       </div>
 
@@ -107,7 +152,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
       <div className="bg-white/40 dark:bg-slate-900/50 backdrop-blur-xl rounded-[32px] p-6 border border-white/50 dark:border-slate-700/50 shadow-xl">
         <div className="flex items-center justify-between mb-6">
           <h3 className="font-black text-slate-800 dark:text-slate-100 text-base sm:text-lg flex items-center gap-2">
-            <span>📊 نمودار پایبندی به مصرف در هفته جاری</span>
+            <span>📊 نمودار مصرف/رد/فراموشی در هفته جاری</span>
           </h3>
           <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-1 rounded-full">
             هدف استاندارد: بالای ۹۰٪
@@ -142,36 +187,49 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ medications, logs }) =
                   fontSize: '13px',
                   boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.3)'
                 }}
-                formatter={(value: any) => [`${toPersianNumbers(value)}٪`, 'پایبندی روزانه']}
+                formatter={(value: any, name: any) => [`${toPersianNumbers(value)}٪`, name]}
                 labelStyle={{ fontWeight: 'bold', color: '#38bdf8', marginBottom: '4px' }}
               />
-              <Bar
-                dataKey="adherence"
-                fill="#10b981"
-                radius={[12, 12, 0, 0]}
-                barSize={32}
-              />
+              <Legend wrapperStyle={{ fontSize: 11, fontFamily: 'Vazirmatn' }} />
+              <Bar dataKey="takenRate" name="مصرف شده" stackId="status" fill="#10b981" radius={[0, 0, 0, 0]} barSize={32} />
+              <Bar dataKey="skippedRate" name="رد شده" stackId="status" fill="#f59e0b" radius={[0, 0, 0, 0]} barSize={32} />
+              <Bar dataKey="missedRate" name="فراموش شده" stackId="status" fill="#f43f5e" radius={[12, 12, 0, 0]} barSize={32} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      {/* WEEKLY AREA CHART */}
+      {/* WEEKLY AREA CHART — skipped vs missed trend, since the two point at very
+          different root causes: skipped is the user's own choice, missed is more
+          likely a reminder/UX gap in the app. */}
       <div className="bg-white/40 dark:bg-slate-900/50 backdrop-blur-xl rounded-[32px] p-6 border border-white/50 dark:border-slate-700/50 shadow-xl">
-        <h3 className="font-black text-slate-800 dark:text-slate-100 text-base sm:text-lg mb-4">
-          📈 روند ثبات و نظم در مصرف داروها
+        <h3 className="font-black text-slate-800 dark:text-slate-100 text-base sm:text-lg mb-1">
+          📈 روند رد شدن در برابر فراموشی دوزها
         </h3>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-4">
+          «رد شده» یعنی تصمیم آگاهانه‌ی شما بوده؛ «فراموش شده» یعنی یادآوری/دستیار اپ کار نکرده.
+        </p>
         <div className="h-48 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={weeklyData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }} accessibilityLayer={false}>
               <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" opacity={0.2} />
               <XAxis dataKey="name" interval={0} tick={{ fontSize: 9, fill: '#64748b', fontFamily: 'Vazirmatn' }} axisLine={false} tickLine={false} />
               <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(val: any) => [`${toPersianNumbers(val)}٪`, 'ثبات']} />
-              <Area type="monotone" dataKey="adherence" stroke="#3b82f6" strokeWidth={3} fill="#3b82f6" fillOpacity={0.15} />
+              <Tooltip formatter={(val: any, name: any) => [`${toPersianNumbers(val)}٪`, name]} />
+              <Legend wrapperStyle={{ fontSize: 11, fontFamily: 'Vazirmatn' }} />
+              <Area type="monotone" dataKey="skippedRate" name="رد شده" stroke="#f59e0b" strokeWidth={3} fill="#f59e0b" fillOpacity={0.15} />
+              <Area type="monotone" dataKey="missedRate" name="فراموش شده" stroke="#f43f5e" strokeWidth={3} fill="#f43f5e" fillOpacity={0.15} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
+        {(weekSkippedTotal > 0 || weekMissedTotal > 0) && (
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-3">
+            این هفته: {toPersianNumbers(weekSkippedTotal)} مورد رد شده، {toPersianNumbers(weekMissedTotal)} مورد فراموش شده.{' '}
+            {weekMissedTotal > weekSkippedTotal
+              ? 'روند فراموشی بالاتره — احتمالاً باید یادآورها را بررسی کنید.'
+              : 'بیشتر موارد آگاهانه رد شده‌اند، نه فراموش.'}
+          </p>
+        )}
       </div>
     </div>
   );
